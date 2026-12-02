@@ -4,7 +4,7 @@ name: Nightly
 # against the previous night. Timings from shared runners are noisy, so they only warn (see docs/testing.md).
 on:
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 3 * * 1"
   workflow_dispatch:
 
 permissions:
