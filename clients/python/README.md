@@ -6,14 +6,14 @@ It connects to a running `vikaki serve`; it does not start the hub, speak, or dr
 
 ## Install
 
-Each release of Vikaki ships the client with the **same version as the image**: `vikaki-client 0.1.x` goes with `ghcr.io/leejianrong/vikaki:0.1` (and its `0.1.x` tags). Take either one:
+Each release of Vikaki ships the client with the **same version as the image**: `vikaki-client 0.2.x` goes with `ghcr.io/leejianrong/vikaki:0.2` (and its `0.2.x` tags). Take either one:
 
 ```bash
 # the wheel attached to the GitHub release (works as soon as the release exists)
-pip install https://github.com/leejianrong/vikaki/releases/download/v0.1.0/vikaki_client-0.1.0-py3-none-any.whl
+pip install https://github.com/leejianrong/vikaki/releases/download/v0.2.0/vikaki_client-0.2.0-py3-none-any.whl
 
 # from PyPI, once the project publishes there (docs/release.md says whether it does)
-pip install vikaki-client==0.1.0
+pip install vikaki-client==0.2.0
 ```
 
 Both are the same build from the same tag. Neither has a git dependency, so a game that depends on the client can itself be published. Before the first release, install from this repo: `pip install "git+https://github.com/leejianrong/vikaki.git#subdirectory=clients/python"`.
