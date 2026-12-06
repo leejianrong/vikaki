@@ -1,5 +1,6 @@
 // Builds the extension into dist/ (or --out <dir>). --extra-match <pattern> adds a page to run on, for tests.
-// usage: node build.mjs [--out dir] [--extra-match "http://127.0.0.1/*"]
+// --version X.Y.Z and --version-name <text> stamp the manifest for a release (VIK-151); without them it keeps the manifest's own version.
+// usage: node build.mjs [--out dir] [--extra-match "http://127.0.0.1/*"] [--version 0.2.0 --version-name 0.2.0-rc.1]
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +9,7 @@ import { build } from "vite";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const { values } = parseArgs({
-  options: { out: { type: "string", default: resolve(here, "dist") }, "extra-match": { type: "string", multiple: true, default: [] } },
+  options: { version: { type: "string" }, "version-name": { type: "string" }, out: { type: "string", default: resolve(here, "dist") }, "extra-match": { type: "string", multiple: true, default: [] } },
 });
 const out = resolve(values.out);
 
@@ -51,6 +52,11 @@ cpSync(resolve(engine, "avatars/cookieman.vrm"), resolve(out, "assets/avatar.vrm
 cpSync(resolve(engine, "profiles/default.bin"), resolve(out, "assets/profile.bin"));
 
 const manifest = JSON.parse(readFileSync(resolve(here, "manifest.json"), "utf8"));
+if (values.version) {
+  if (!/^\d+(\.\d+){0,3}$/.test(values.version)) throw new Error(`--version ${values.version}: Chrome accepts only one to four dotted numbers`);
+  manifest.version = values.version;
+}
+if (values["version-name"]) manifest.version_name = values["version-name"];
 for (const extra of values["extra-match"]) {
   for (const cs of manifest.content_scripts) cs.matches.push(extra);
   for (const war of manifest.web_accessible_resources) war.matches.push(extra);

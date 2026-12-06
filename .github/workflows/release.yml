@@ -35,6 +35,7 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       prerelease: ${{ steps.plan.outputs.prerelease }}
       python_version: ${{ steps.plan.outputs.python_version }}
+      extension_version: ${{ steps.plan.outputs.extension_version }}
       image_tags: ${{ steps.plan.outputs.image_tags }}
     steps:
       - uses: actions/checkout@v7
@@ -197,9 +198,38 @@ jobs:
           path: clients/python/dist/*
           if-no-files-found: error
 
-  # The GitHub release (VIK-125): the notes file, and the SBOMs. Runs only on a tag, after the images are signed.
+  # The browser extension (VIK-151): built with the tag's version and zipped, on every run (a dry run too). On a tag the zip is attached to the GitHub release.
+  # It is loaded unpacked (docs/release.md); the Chrome Web Store is a later step.
+  extension:
+    needs: plan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: corepack enable
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build and zip
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          EXT_VERSION: ${{ needs.plan.outputs.extension_version }}
+        run: |
+          dir="vikaki-extension-$VERSION"
+          node packages/extension/build.mjs --out "$PWD/$dir" --version "$EXT_VERSION" --version-name "$VERSION"
+          test -f "$dir/manifest.json" && test -f "$dir/assets/avatar.vrm"
+          zip -r "$dir.zip" "$dir"
+          ls -l "$dir.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extension-zip
+          path: vikaki-extension-*.zip
+          if-no-files-found: error
+
+  # The GitHub release (VIK-125): the notes file, the SBOMs, the Python client and the extension zip. Runs only on a tag, after the images are signed.
   github-release:
-    needs: [plan, sign, python]
+    needs: [plan, sign, python, extension]
     if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
