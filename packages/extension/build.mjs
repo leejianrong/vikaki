@@ -51,6 +51,8 @@ const engine = resolve(here, "../engine/public");
 cpSync(resolve(engine, "avatars/cookieman.vrm"), resolve(out, "assets/avatar.vrm"));
 cpSync(resolve(engine, "profiles/default.bin"), resolve(out, "assets/profile.bin"));
 
+cpSync(resolve(here, "icons"), resolve(out, "icons"), { recursive: true, filter: (src) => !src.endsWith(".svg") });
+
 const manifest = JSON.parse(readFileSync(resolve(here, "manifest.json"), "utf8"));
 if (values.version) {
   if (!/^\d+(\.\d+){0,3}$/.test(values.version)) throw new Error(`--version ${values.version}: Chrome accepts only one to four dotted numbers`);

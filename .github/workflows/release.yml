@@ -219,7 +219,7 @@ jobs:
           dir="vikaki-extension-$VERSION"
           node packages/extension/build.mjs --out "$PWD/$dir" --version "$EXT_VERSION" --version-name "$VERSION"
           test -f "$dir/manifest.json" && test -f "$dir/assets/avatar.vrm"
-          zip -r "$dir.zip" "$dir"
+          (cd "$dir" && zip -r "../$dir.zip" .)
           ls -l "$dir.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
