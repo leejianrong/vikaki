@@ -85,6 +85,7 @@ describe(".github/workflows/release.yml", () => {
     expect(start, "job extension").toBeGreaterThan(0);
     expect(text.slice(start)).toMatch(/packages\/extension\/build\.mjs[^\n]*--version "\$EXT_VERSION"/);
     expect(text).toMatch(/name: extension-zip/);
+    expect(text).toMatch(/cd "\$dir" && zip -r "\.\.\/\$dir\.zip" \./); // manifest.json at the zip's root, which the Chrome Web Store needs
     expect(text.match(/needs: \[plan, sign, python, extension\]/)).toBeTruthy(); // the release waits for the zip
   });
 
