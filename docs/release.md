@@ -6,14 +6,14 @@ A release is a git tag. Pushing `vX.Y.Z` makes `.github/workflows/release.yml` b
 
 | Image | What it is |
 | --- | --- |
-| `ghcr.io/leejianrong/vikaki:0.1.0` | exactly that release |
-| `ghcr.io/leejianrong/vikaki:0.1` | the newest 0.1.x |
+| `ghcr.io/leejianrong/vikaki:0.2.0` | exactly that release |
+| `ghcr.io/leejianrong/vikaki:0.2` | the newest 0.2.x |
 | `ghcr.io/leejianrong/vikaki:latest` | the newest final release |
 
-All three tags are for `linux/amd64` and `linux/arm64`. A release candidate (`v0.2.0-rc.1`) has only its own tag. Pin `0.1` to take fixes and nothing that breaks, or the full version to take nothing.
+All three tags are for `linux/amd64` and `linux/arm64`. A release candidate (`v0.2.0-rc.1`) has only its own tag. Pin `0.2` to take fixes and nothing that breaks, or the full version to take nothing.
 
 ```bash
-docker run --rm -p 127.0.0.1:8787:8787 ghcr.io/leejianrong/vikaki:0.1
+docker run --rm -p 127.0.0.1:8787:8787 ghcr.io/leejianrong/vikaki:0.2
 ```
 
 What each image does and how to configure it: [docker.md](docker.md). There is no published voice image: it would carry eSpeak NG (GPL-3.0), so a game that wants Kokoro builds it itself ([ADR-0051](adr/0051-no-published-voice-image-and-kokoro-without-espeak-is-the-goal.md)).

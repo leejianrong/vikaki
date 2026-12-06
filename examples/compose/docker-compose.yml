@@ -8,7 +8,7 @@
 # Change them with VIKAKI_PORT and GAME_PORT in the environment or a .env file; the frame-ancestors setting follows GAME_PORT.
 services:
   vikaki:
-    # In a real project, use the released image:  image: ghcr.io/leejianrong/vikaki:0.1
+    # In a real project, use the released image:  image: ghcr.io/leejianrong/vikaki:0.2
     build:
       context: ../..
       target: vikaki
