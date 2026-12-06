@@ -28,6 +28,12 @@ pip install https://github.com/leejianrong/vikaki/releases/download/v0.1.0/vikak
 
 **PyPI is off until you opt in** (it needs an account step that only you can do, and an upload cannot be taken back). To turn it on: on pypi.org add a *pending publisher* for the project `vikaki-client` (owner `leejianrong`, repository `vikaki`, workflow `release.yml`, environment `pypi`), create the `pypi` environment in the repository settings (optionally with a required reviewer), and set the repository variable `PUBLISH_TO_PYPI` to `true`. No token is stored anywhere: the upload uses trusted publishing. The `pypi` job runs last, after the GitHub release exists. Which hub versions the client speaks to is in [the client's README](../clients/python/README.md#which-hub-it-speaks-to).
 
+## The browser extension
+
+From the next release on, the GitHub release carries `vikaki-extension-<version>.zip` (VIK-151). It is built by the same workflow, on a dry run too, so a broken build shows up before a tag. Its Chrome `version` is the tag's `X.Y.Z` (Chrome takes only dotted numbers) and `version_name` is the full tag version, so `v0.2.0-rc.1` shows as 0.2.0-rc.1.
+
+To use it, in Chrome or Edge: download the zip from the release page, unzip it, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick the unzipped `vikaki-extension-<version>` folder. Reload the meeting tab, then choose **Vikaki Avatar** in the meeting's camera settings. It is not yet tried on a real call (VIK-7 to 9; [the extension's README](../packages/extension/README.md)), and it is not on the Chrome Web Store: a listing needs a store account, a privacy policy and review, and waits for those real-call tests.
+
 ## Checking where an image came from
 
 Each published image is signed with `cosign` without a key: the signature is made with the release workflow's own identity (GitHub's OIDC token) and recorded in the public Rekor log, so there is no signing key to trust or lose. Each image also carries its SBOM (SPDX, made by `syft`) as a signed attestation, and the SBOM files are attached to the GitHub release.

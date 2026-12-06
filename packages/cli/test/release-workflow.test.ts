@@ -62,7 +62,7 @@ describe(".github/workflows/release.yml", () => {
     expect(job("pypi")).toContain("id-token: write");
     expect(job("github-release")).toContain("contents: write");
     expect(text.match(/contents: write/g)).toHaveLength(1);
-    expect(job("github-release")).toMatch(/needs: \[plan, sign, python\]/); // never a release for images that are not signed or a client that did not build
+    expect(job("github-release")).toMatch(/needs: \[plan, sign, python, extension\]/); // never a release for images that are not signed or a client that did not build
   });
 
   it("publishes to PyPI only on a tag, only when the project opted in, and only after the GitHub release exists", () => {
@@ -78,6 +78,14 @@ describe(".github/workflows/release.yml", () => {
     expect(text).toMatch(/cosign attest --yes --type spdxjson --predicate "vikaki-\$VERSION\.spdx\.json"/);
     expect(text).not.toMatch(/cosign sign[^\n]*:latest/);
     expect(text).not.toMatch(/kokoro/i);
+  });
+
+  it("builds the extension zip on every run and attaches it to the release (VIK-151)", () => {
+    const start = text.indexOf("\n  extension:\n");
+    expect(start, "job extension").toBeGreaterThan(0);
+    expect(text.slice(start)).toMatch(/packages\/extension\/build\.mjs[^\n]*--version "\$EXT_VERSION"/);
+    expect(text).toMatch(/name: extension-zip/);
+    expect(text.match(/needs: \[plan, sign, python, extension\]/)).toBeTruthy(); // the release waits for the zip
   });
 
   it("needs the release notes to exist before it pushes anything", () => {

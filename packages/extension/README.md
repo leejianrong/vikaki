@@ -9,6 +9,8 @@ Runs on Google Meet, Microsoft Teams web (`teams.microsoft.com`, `teams.live.com
 
 ## Install (unpacked, for testing)
 
+From a release: download `vikaki-extension-<version>.zip`, unzip it, and load the folder with the steps below ([docs/release.md](../../docs/release.md#the-browser-extension)). To build it yourself:
+
 ```bash
 make extension        # builds packages/extension/dist
 ```
