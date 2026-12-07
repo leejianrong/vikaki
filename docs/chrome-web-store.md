@@ -2,7 +2,7 @@
 
 The extension is also attached to each GitHub release as a zip ([release.md](release.md#the-browser-extension)). This page is everything the Chrome Web Store form asks for, so a submission is copy and paste. The privacy policy is [privacy.md](privacy.md).
 
-**Before you submit:** finish the real-call checks (Meet done; Teams and Zoom web are VIK-8) and put what you saw in the listing's description honestly (below). Review looks hard at an extension that replaces the camera on other sites' pages.
+**Before you submit:** the real-call checks are done for Meet, Teams web and Zoom web (2026-12-07); keep the listing's "Works on" line to what you tested (below). Review looks hard at an extension that replaces the camera on other sites' pages.
 
 ## 1. The package
 
@@ -20,9 +20,9 @@ Open <https://chrome.google.com/webstore/devconsole>, **New item**, upload the z
 | Summary (132 characters at most) | Be a cartoon avatar in Google Meet, Teams and Zoom on the web. It lip-syncs to your mic and never opens your camera. |
 | Category | Communication (or Productivity) |
 | Language | English |
-| Icon | 128 px: `packages/extension/icons/icon-128.png` (the abangai.dev mark) |
+| Icon | 128 px: `packages/extension/icons/icon-128.png` (the Vikaki logo from the landing page card) |
 | Official URL / Support URL | <https://github.com/leejianrong/vikaki> and <https://github.com/leejianrong/vikaki/issues> |
-| Screenshots | At least one, 1280x800 (or 640x400), JPEG or 24-bit PNG. Capture them yourself on real calls: Meet, and Teams or Zoom once VIK-8 is done. Show the camera picker with **Vikaki Avatar** chosen, and the avatar in the call. |
+| Screenshots | At least one, 1280x800 (or 640x400), JPEG or 24-bit PNG. Capture them yourself on real calls: Meet, Teams and Zoom. Show the camera picker with **Vikaki Avatar** chosen, and the avatar in the call. |
 | Small promo tile | 440x280, required by the form. Not made yet. |
 
 ### Description (paste as is, then edit the "Works on" line to match what you tested)

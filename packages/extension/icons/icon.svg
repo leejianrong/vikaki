@@ -1,11 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <title>Abang</title>
-  <style>
-    .k { fill: none; stroke: #de5f1c; stroke-width: 4.2; stroke-linejoin: round; }
-    @media (prefers-color-scheme: dark) { .k { stroke: #f5843a; } }
-  </style>
-  <g transform="translate(2 10) scale(1.3)">
-    <polygon class="k" points="15,5 27,17 15,29 3,17"/>
-    <polygon class="k" points="31,5 43,17 31,29 19,17"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="vikaki">
+<title>vikaki</title>
+<rect width="64" height="64" rx="14" fill="#f4c13d"/>
+<circle cx="32" cy="38" r="19" fill="#ffffff"/>
+<path d="M14 31C14 14 50 14 50 31Z" fill="#2c7fb8"/>
+<rect x="12" y="28.5" width="40" height="6.5" rx="3.2" fill="#1f5f8e"/>
+<circle cx="32" cy="11.5" r="4" fill="#ffffff"/>
+<circle cx="25.5" cy="41" r="2.2" fill="#2b2f3a"/>
+<circle cx="38.5" cy="41" r="2.2" fill="#2b2f3a"/>
+<circle cx="32" cy="44" r="2" fill="#f08a2d"/>
+<path d="M26 48Q32 53.5 38 48" fill="none" stroke="#2b2f3a" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="20.5" cy="46" r="2.6" fill="#f6b6b0"/>
+<circle cx="43.5" cy="46" r="2.6" fill="#f6b6b0"/>
 </svg>

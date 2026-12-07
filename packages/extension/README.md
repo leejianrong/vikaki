@@ -1,7 +1,7 @@
 # Vikaki Avatar Camera (browser extension)
 
 Replaces your camera in browser meetings with a cartoon avatar that lip-syncs to your microphone.
-Runs on Google Meet, Microsoft Teams web (`teams.microsoft.com`, `teams.live.com`, `teams.cloud.microsoft`) and Zoom web (`/wc/` client). Only Meet is the target of the browser tests so far; Teams and Zoom are enabled but untested on real calls (VIK-8). The desktop Zoom and Teams apps are not covered; use OBS for those.
+Runs on Google Meet, Microsoft Teams web (`teams.microsoft.com`, `teams.live.com`, `teams.cloud.microsoft`) and Zoom web (`/wc/` client). Tried by hand on real Meet, Teams web and Zoom web calls (2026-12-07); the automated browser tests use a stand-in meeting page. The desktop Zoom and Teams apps are not covered; use OBS for those.
 
 - The physical camera is never requested, so a camera blocked by policy makes no difference.
 - Your microphone still goes to the call. Its audio is also analysed inside the page to move the mouth. Nothing is uploaded.
@@ -57,7 +57,8 @@ See `docs/adr/0009-meeting-extension-design.md`.
 
 ## Known limits
 
-- Not yet tested on a real Meet call (VIK-7; the steps are below). The browser tests use a stand-in meeting page.
+- Tried on real calls on Meet, Teams web and Zoom web, but not with the physical camera blocked by policy (VIK-7). The automated tests use a stand-in meeting page.
+- Reload the meeting tab after installing or updating the extension; a page that was open before it loaded can keep its old device list.
 - In a background tab the browser slows timers, so the avatar can move less smoothly.
 - Meet, Teams and Zoom can change how they probe cameras at any time.
 
