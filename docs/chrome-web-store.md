@@ -23,7 +23,7 @@ Open <https://chrome.google.com/webstore/devconsole>, **New item**, upload the z
 | Icon | 128 px: `packages/extension/icons/icon-128.png` (the Vikaki logo from the landing page card) |
 | Official URL / Support URL | <https://github.com/leejianrong/vikaki> and <https://github.com/leejianrong/vikaki/issues> |
 | Screenshots | At least one, 1280x800 (or 640x400), JPEG or 24-bit PNG. Capture them yourself on real calls: Meet, Teams and Zoom. Show the camera picker with **Vikaki Avatar** chosen, and the avatar in the call. |
-| Small promo tile | 440x280, required by the form. Not made yet. |
+| Small promo tile | 440x280: `packages/extension/store/promo-tile-440x280.jpg` (the Vikaki logo on cream; `node scripts/make-store-tile.mjs` remakes it) |
 
 ### Description (paste as is, then edit the "Works on" line to match what you tested)
 
