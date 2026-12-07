@@ -1,4 +1,4 @@
-// Renders packages/extension/icons/icon.svg (the abangai.dev favicon, copied as is) to the PNG sizes Chrome wants (VIK-152).
+// Renders packages/extension/icons/icon.svg (the Vikaki logo from the landing page card (design/brand/svg/vikaki-icon.svg in the landing-page repo), copied as is) to the PNG sizes Chrome wants (VIK-152).
 // usage: node scripts/make-extension-icons.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";

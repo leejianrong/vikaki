@@ -32,7 +32,7 @@ pip install https://github.com/leejianrong/vikaki/releases/download/v0.1.0/vikak
 
 From the next release on, the GitHub release carries `vikaki-extension-<version>.zip` (VIK-151). It is built by the same workflow, on a dry run too, so a broken build shows up before a tag. Its Chrome `version` is the tag's `X.Y.Z` (Chrome takes only dotted numbers) and `version_name` is the full tag version, so `v0.2.0-rc.1` shows as 0.2.0-rc.1.
 
-To use it, in Chrome or Edge: download the zip from the release page, unzip it into a new folder, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick that folder. Reload the meeting tab, then choose **Vikaki Avatar** in the meeting's camera settings. It is not yet tried on a real call (VIK-7 to 9; [the extension's README](../packages/extension/README.md)), and it is not on the Chrome Web Store yet; [chrome-web-store.md](chrome-web-store.md) has the listing text, the privacy answers and the steps.
+To use it, in Chrome or Edge: download the zip from the release page, unzip it into a new folder, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick that folder. Reload the meeting tab, then choose **Vikaki Avatar** in the meeting's camera settings. It has been tried by hand on real Meet, Teams web and Zoom web calls ([the extension's README](../packages/extension/README.md)), and it is not on the Chrome Web Store yet; [chrome-web-store.md](chrome-web-store.md) has the listing text, the privacy answers and the steps.
 
 ## Checking where an image came from
 
