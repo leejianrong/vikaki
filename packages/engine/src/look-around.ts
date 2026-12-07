@@ -81,10 +81,15 @@ export class Glancer {
     return next;
   }
 
-  /** Hold a glance at the named thing, or let go with undefined, to look at the pose in a picture. Returns whether that thing is in reach. */
+  /** Hold a glance at the named thing, or let go with undefined, to look at the pose in a picture. Returns whether that thing is in reach; if it is not, the hold stays as it was. */
   freeze(name: string | undefined): boolean {
-    this.frozen = name === undefined ? undefined : this.options.find((o) => o.target === name);
-    return name === undefined || this.frozen !== undefined;
+    if (name === undefined) {
+      this.frozen = undefined;
+      return true;
+    }
+    const found = this.options.find((o) => o.target === name);
+    if (found) this.frozen = found;
+    return found !== undefined;
   }
 
   /** The frozen glance, if one is held: it overrides the scheduler. */

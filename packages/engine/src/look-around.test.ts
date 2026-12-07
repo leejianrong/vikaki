@@ -64,6 +64,7 @@ describe("Glancer", () => {
     expect(g.begin()?.target).toBe("sofa");
     expect(g.held?.target).toBe("sofa");
     expect(g.freeze("clock"), "the clock is behind the seat").toBe(false);
+    expect(g.held?.target, "a refused hold leaves the earlier one alone (VIK-153)").toBe("sofa");
     g.freeze(undefined);
     expect(g.held).toBeUndefined();
   });
