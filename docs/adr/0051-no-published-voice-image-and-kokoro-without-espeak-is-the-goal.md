@@ -24,3 +24,7 @@
 - People who want Kokoro in a container build it (`docker build --target vikaki-kokoro .`); the docs say so.
 - The already published `0.1.0-kokoro` tags still exist and still contain eSpeak NG. Jian decided (2026-10-30) to leave them as they are: they stay published, and every future release excludes eSpeak NG.
 - If a released voice image is wanted before VIK-149, the first option above is the fallback.
+
+## Update (VIK-149, part 1, 2026-12-15)
+
+Kokoro now takes phonemes from our own CMU-dictionary G2P mapped to Kokoro's symbols (`packages/tts/src/kokoro-phonemes.mjs`), so the engine no longer calls `phonemizer`/eSpeak NG. The bench has a `kokoro-own` engine to compare it with the old path. Still open: the by-ear check on the 10-line set (`docs/voice-rubric.md`) and, if it passes, publishing the voice image again, which needs Jian's say-so.
