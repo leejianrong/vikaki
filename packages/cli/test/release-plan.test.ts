@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 // @ts-expect-error a plain .mjs script with no types
 const { planRelease, pyprojectVersion } = (await import(join(root, "scripts/release-plan.mjs"))) as {
-  planRelease: (tag: string, owner?: string) => { version: string; prerelease: boolean; pythonVersion: string; imageTags: string[] };
+  planRelease: (tag: string, owner?: string) => { version: string; prerelease: boolean; pythonVersion: string; extensionVersion: string; imageTags: string[] };
   pyprojectVersion: (text: string) => string | undefined;
 };
 
@@ -26,6 +26,11 @@ describe("what a version tag publishes (VIK-124)", () => {
     expect(p.pythonVersion).toBe("1.2.3rc2");
     expect(p.prerelease).toBe(true);
     expect(planRelease("v1.0.0-beta.1").pythonVersion).toBe("1.0.0b1");
+  });
+
+  it("the extension's manifest version is the plain X.Y.Z, because Chrome accepts only dotted numbers (VIK-151)", () => {
+    expect(planRelease("v0.2.0").extensionVersion).toBe("0.2.0");
+    expect(planRelease("v1.2.3-rc.2").extensionVersion).toBe("1.2.3");
   });
 
   it("refuses anything that is not a version tag, saying what to write", () => {

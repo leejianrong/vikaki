@@ -6,14 +6,14 @@ A release is a git tag. Pushing `vX.Y.Z` makes `.github/workflows/release.yml` b
 
 | Image | What it is |
 | --- | --- |
-| `ghcr.io/leejianrong/vikaki:0.1.0` | exactly that release |
-| `ghcr.io/leejianrong/vikaki:0.1` | the newest 0.1.x |
+| `ghcr.io/leejianrong/vikaki:0.2.0` | exactly that release |
+| `ghcr.io/leejianrong/vikaki:0.2` | the newest 0.2.x |
 | `ghcr.io/leejianrong/vikaki:latest` | the newest final release |
 
-All three tags are for `linux/amd64` and `linux/arm64`. A release candidate (`v0.2.0-rc.1`) has only its own tag. Pin `0.1` to take fixes and nothing that breaks, or the full version to take nothing.
+All three tags are for `linux/amd64` and `linux/arm64`. A release candidate (`v0.2.0-rc.1`) has only its own tag. Pin `0.2` to take fixes and nothing that breaks, or the full version to take nothing.
 
 ```bash
-docker run --rm -p 127.0.0.1:8787:8787 ghcr.io/leejianrong/vikaki:0.1
+docker run --rm -p 127.0.0.1:8787:8787 ghcr.io/leejianrong/vikaki:0.2
 ```
 
 What each image does and how to configure it: [docker.md](docker.md). There is no published voice image: it would carry eSpeak NG (GPL-3.0), so a game that wants Kokoro builds it itself ([ADR-0051](adr/0051-no-published-voice-image-and-kokoro-without-espeak-is-the-goal.md)).
@@ -27,6 +27,12 @@ pip install https://github.com/leejianrong/vikaki/releases/download/v0.1.0/vikak
 ```
 
 **PyPI is off until you opt in** (it needs an account step that only you can do, and an upload cannot be taken back). To turn it on: on pypi.org add a *pending publisher* for the project `vikaki-client` (owner `leejianrong`, repository `vikaki`, workflow `release.yml`, environment `pypi`), create the `pypi` environment in the repository settings (optionally with a required reviewer), and set the repository variable `PUBLISH_TO_PYPI` to `true`. No token is stored anywhere: the upload uses trusted publishing. The `pypi` job runs last, after the GitHub release exists. Which hub versions the client speaks to is in [the client's README](../clients/python/README.md#which-hub-it-speaks-to).
+
+## The browser extension
+
+From the next release on, the GitHub release carries `vikaki-extension-<version>.zip` (VIK-151). It is built by the same workflow, on a dry run too, so a broken build shows up before a tag. Its Chrome `version` is the tag's `X.Y.Z` (Chrome takes only dotted numbers) and `version_name` is the full tag version, so `v0.2.0-rc.1` shows as 0.2.0-rc.1.
+
+To use it, in Chrome or Edge: download the zip from the release page, unzip it into a new folder, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and pick that folder. Reload the meeting tab, then choose **Vikaki Avatar** in the meeting's camera settings. It has been tried by hand on real Meet, Teams web and Zoom web calls ([the extension's README](../packages/extension/README.md)), and it is not on the Chrome Web Store yet; [chrome-web-store.md](chrome-web-store.md) has the listing text, the privacy answers and the steps.
 
 ## Checking where an image came from
 
