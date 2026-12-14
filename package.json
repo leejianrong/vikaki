@@ -12,7 +12,7 @@
     "test:e2e": "pnpm build && pnpm --filter @vikaki/e2e test:e2e",
     "test:e2e:smoke": "pnpm build && pnpm --filter @vikaki/e2e test:e2e:smoke"
   },
-  "packageManager": "pnpm@11.13.0",
+  "packageManager": "pnpm@11.29.1",
   "devDependencies": {
     "@material/material-color-utilities": "^0.4.0",
     "@types/node": "^26.6.5",
