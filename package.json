@@ -12,14 +12,14 @@
     "test:e2e": "pnpm build && pnpm --filter @vikaki/e2e test:e2e",
     "test:e2e:smoke": "pnpm build && pnpm --filter @vikaki/e2e test:e2e:smoke"
   },
-  "packageManager": "pnpm@11.13.0",
+  "packageManager": "pnpm@11.29.1",
   "devDependencies": {
     "@material/material-color-utilities": "^0.4.0",
     "@types/node": "^26.6.5",
     "playwright": "^1.65.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vite": "^8.3.3",
+    "vite": "^8.3.5",
     "vitest": "^5.0.3"
   }
 }
