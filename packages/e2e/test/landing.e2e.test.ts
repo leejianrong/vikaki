@@ -36,9 +36,10 @@ describe("the landing page", () => {
     await page.goto(root(server));
     await page.getByRole("heading", { name: "Vikaki", level: 1 }).waitFor({ timeout: 30_000 });
     const demos = page.getByRole("region", { name: "Demos" });
-    expect(await demos.getByRole("link").count()).toBe(4);
+    expect(await demos.getByRole("link").count()).toBe(5);
+    await demos.getByRole("link", { name: /Compare the mouths/ }).waitFor(); // the phoneme-mouth card (VIK-51)
     expect(await demos.getByRole("link", { name: /Poker table/ }).getAttribute("href")).toBe("/avatar?seats=2&view=table"); // two characters, two seats
-    expect(await demos.getByRole("link", { name: /Say something/ }).getAttribute("href")).toBe("/avatar?demo=speech&live=1");
+    expect(await demos.getByRole("link", { name: /^Say something/ }).getAttribute("href")).toBe("/avatar?demo=speech&live=1");
     const people = page.getByRole("region", { name: "Characters" });
     await people.getByRole("link", { name: "ada" }).waitFor();
     expect(await people.getByRole("link", { name: "ben" }).getAttribute("href")).toBe("/avatar?persona=ben&live=1");

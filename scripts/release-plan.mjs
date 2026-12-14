@@ -26,6 +26,8 @@ export function planRelease(tag, owner = "leejianrong") {
     version,
     prerelease,
     pythonVersion: prerelease ? `${core}${PEP440[label]}${n}` : core,
+    // Chrome's manifest `version` is up to four dotted numbers, so a release candidate gets the plain core (the full name goes in `version_name`).
+    extensionVersion: core,
     image,
     imageTags: names.map((t) => `${image}:${t}`),
   };
@@ -52,7 +54,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
     console.log(JSON.stringify(plan, null, 2));
     if (flag("--github-output") && process.env.GITHUB_OUTPUT) {
-      const lines = Object.entries({ image: plan.image, version: plan.version, prerelease: plan.prerelease, python_version: plan.pythonVersion });
+      const lines = Object.entries({ image: plan.image, version: plan.version, prerelease: plan.prerelease, python_version: plan.pythonVersion, extension_version: plan.extensionVersion });
       appendFileSync(process.env.GITHUB_OUTPUT, lines.map(([k, v]) => `${k}=${v}\n`).join("") + `image_tags<<EOF\n${plan.imageTags.join("\n")}\nEOF\n`);
     }
   } catch (err) {
