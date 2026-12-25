@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>VIK-161 spike: realistic CG guest</title>
+<style>html,body{margin:0;background:#2b2b30}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
+import { TGALoader } from "three/addons/loaders/TGALoader.js";
+
+const q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x3a3a42);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x555566, 1.4));
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(1.5, 2.5, 3); scene.add(key);
+const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 50);
+
+const fbx = await new FBXLoader().loadAsync("/asset/Business_Female_01_facial.fbx");
+{ const h = new THREE.Box3().setFromObject(fbx).getSize(new THREE.Vector3()).y; if (h > 10) fbx.scale.setScalar(1.75 / h); } // the loader leaves it in centimetres
+scene.add(fbx);
+fbx.updateMatrixWorld(true);
+
+const tga = new TGALoader();
+const tex = async (n, srgb = true) => { const t = await tga.loadAsync(`/asset/f014_${n}.tga`); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return t; };
+const opac = await tex("opacity_color");
+const maps = { head: [await tex("head_color"), await tex("head_normal", false)], body: [await tex("body_color"), await tex("body_normal", false)] };
+const info = [];
+const bones = {}, morphs = [];
+fbx.traverse((o) => {
+  if (o.isBone) bones[o.name] = o;
+  if (o.isSkinnedMesh || o.isMesh) {
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    info.push({ mesh: o.name, mats: mats.map((m) => m.name), morphs: o.morphTargetDictionary ? Object.keys(o.morphTargetDictionary).length : 0 });
+    if (o.morphTargetDictionary) morphs.push(o);
+    mats.forEach((m) => {
+      const k = /head/i.test(m.name) ? "head" : /opacity/i.test(m.name) ? "opacity" : "body";
+      if (k === "opacity") { m.map = opac; m.alphaMap = null; m.transparent = true; m.alphaTest = 0.4; m.side = THREE.DoubleSide; }
+      else { m.map = maps[k][0]; m.normalMap = maps[k][1]; }
+      m.color?.set(0xffffff); m.needsUpdate = true;
+    });
+  }
+});
+const bone = (n) => bones[n] ?? bones[n.replace(/ /g, "_")]; // three turns spaces in node names into underscores
+const set = (name, v) => { for (const m of morphs) for (const [k, i] of Object.entries(m.morphTargetDictionary)) if (k.endsWith(name)) m.morphTargetInfluences[i] = v; };
+
+// our five mouth shapes onto the ARKit-style morphs the rig carries
+const VIS = {
+  aa: { AK_25_JawOpen: 0.6, AK_34_MouthLowerDownLeft: 0.3, AK_35_MouthLowerDownRight: 0.3 },
+  ih: { AK_46_MouthStretchLeft: 0.35, AK_47_MouthStretchRight: 0.35, AK_25_JawOpen: 0.15, AK_44_MouthSmileLeft: 0.2, AK_45_MouthSmileRight: 0.2 },
+  ou: { AK_38_MouthPucker: 0.7, AK_25_JawOpen: 0.2 },
+  ee: { AK_44_MouthSmileLeft: 0.6, AK_45_MouthSmileRight: 0.6, AK_46_MouthStretchLeft: 0.3, AK_47_MouthStretchRight: 0.3, AK_25_JawOpen: 0.1 },
+  oh: { AK_32_MouthFunnel: 0.6, AK_25_JawOpen: 0.35 },
+};
+function setViseme(name, w = 1) {
+  for (const group of Object.values(VIS)) for (const k of Object.keys(group)) set(k, 0);
+  if (!name) return;
+  for (const [k, v] of Object.entries(VIS[name])) set(k, v * w);
+}
+
+// seated pose: thighs forward, calves down, hips lowered, arms resting
+function seat() {
+  const r = (n, x, y, z) => bone(n) && bone(n).rotation.set(x, y, z);
+  const P = JSON.parse(q.get("pose") ?? "{}");
+  const t = P.thigh ?? -Math.PI / 2, c = P.calf ?? Math.PI / 2, ua = P.upper ?? 0.5, fa = P.fore ?? -1.2;
+  window.__seatDebug = { thighRest: bone("Bip01 L Thigh")?.rotation.toArray(), calfRest: bone("Bip01 L Calf")?.rotation.toArray() };
+  for (const s of ["L", "R"]) {
+    const th = bone(`Bip01 ${s} Thigh`), ca = bone(`Bip01 ${s} Calf`), up = bone(`Bip01 ${s} UpperArm`), fo = bone(`Bip01 ${s} Forearm`);
+    th?.rotateZ(t); ca?.rotateZ(c); up?.rotateY(ua * (s === "L" ? 1 : -1)); fo?.rotateY(fa * (s === "L" ? 1 : -1));
+  }
+}
+if (q.get("seat") !== "0") seat();
+setViseme(q.get("v"), 1);
+if (q.get("blink")) { set("AK_09_EyeBlinkLeft", 1); set("AK_10_EyeBlinkRight", 1); }
+if (q.get("smile")) { set("AK_44_MouthSmileLeft", 0.6); set("AK_45_MouthSmileRight", 0.6); }
+
+const box = new THREE.Box3().setFromObject(fbx);
+const size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+const shot = q.get("shot") ?? "full";
+if (shot === "face") { const head = bone("Bip01 Head").getWorldPosition(new THREE.Vector3()); camera.position.set(head.x, head.y + 0.02, head.z + 0.75); camera.lookAt(head.x, head.y + 0.02, head.z); }
+else { camera.position.set(ctr.x, ctr.y, ctr.z + size.y * 2.2); camera.lookAt(ctr); }
+renderer.render(scene, camera);
+window.__spike = { ready: true, sample: morphs[0] ? Object.entries(morphs[0].morphTargetDictionary).filter(([k])=>/Smile|JawOpen/.test(k)).map(([k,i])=>[k,morphs[0].morphTargetInfluences[i]]) : [], boneNames: Object.keys(bones).slice(0, 6), camera: camera.position.toArray(), ctr: ctr.toArray(), info, size: size.toArray(), setViseme, set, render: () => renderer.render(scene, camera), morphNames: morphs[0] ? Object.keys(morphs[0].morphTargetDictionary).slice(0, 8) : [], seatDebug: window.__seatDebug };
+</script>
