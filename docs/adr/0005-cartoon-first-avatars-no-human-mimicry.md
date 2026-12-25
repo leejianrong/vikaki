@@ -1,6 +1,6 @@
 # ADR-0005: Cartoon-first avatars, no pursuit of realism or human mimicry
 
-- Status: Accepted
+- Status: Superseded by [ADR-0052](0052-realistic-avatars-are-in-scope.md) (2026-12-25). Accepted
 - Date: 2026-10-07
 - Deciders: Jian
 

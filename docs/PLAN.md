@@ -41,7 +41,7 @@ Separately, Jian is building LLM-driven games and agent teams whose AI seats nee
 - Hosted SaaS, SFU, billing, accounts.
 - Use case 2 (agent software-demo presenter) and use case 3 (game table avatars).
 - Speech-to-text (the `human_utterance` message exists, ADR-0024; the host brings its recogniser).
-- Photoreal or human-mimicking avatars: a non-goal, not a deferral (ADR-0005). The project is cartoon-first.
+- Photoreal or human-mimicking avatars: out of M1. Cartoon-first then; in scope since ADR-0052 (supersedes ADR-0005).
 - A custom virtual-camera driver or Electron app.
 - ~~A multi-avatar spectator table (the poker view).~~ Built after M1: `/avatar?seats=N`, one driver per seat (ADR-0017, VIK-46 to 48).
 - Hand and full-body gestures beyond a few baked clips.
@@ -139,7 +139,7 @@ These are real goals. They are out of M1 only.
 
 **Doodle avatars (idea, post-M1).** Let users draw their own avatar: one doodle for the face and one doodle of the mouth for each vowel (plus a closed mouth), then animate it. A 2D sprite renderer swaps mouth sprites by viseme, with blink and sway applied to the face layer. It fits the cartoon-first direction (ADR-0005), is cheap to render, and the 5 VRM vowel shapes (aa, ih, ou, ee, oh) map directly to the mouth set. It needs the renderer to sit behind an interface so VRM and sprite avatars share the same lip-sync and behaviour layers. Open questions: a drawing UI in the page versus importing image files, how eyes and brows are drawn, and the persona format for sprite sets.
 
-**Other.** Native speech-to-speech models (protocol must still emit text alongside audio), hand and body gestures, a custom virtual-camera driver. Photoreal renderers and hosted photoreal avatar vendors are excluded by ADR-0005.
+**Other.** Native speech-to-speech models (protocol must still emit text alongside audio), hand and body gestures, a custom virtual-camera driver. Photoreal renderers and hosted photoreal avatar vendors were excluded by ADR-0005 and are in scope since ADR-0052.
 
 ## Open risks
 

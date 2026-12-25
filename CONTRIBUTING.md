@@ -25,7 +25,7 @@ How the tests are layered, and what runs when: [docs/testing.md](docs/testing.md
 - One branch per slice off fresh `main`, a pull request, CI green before merge. Do not push to `main`.
 - Every bug gets a failing test first. Prove a new guard by breaking the code and seeing the right test fail.
 - Tests never call a paid or non-deterministic service; use the fakes (`FakeTts`, a fake mic WAV).
-- The avatar is cartoon-first, cute and friendly. Do not add realistic or human-mimicking avatars ([ADR-0005](docs/adr/0005-cartoon-first-avatars-no-human-mimicry.md)). Look at screenshots of any visual change before calling it done (`make demo`).
+- Cartoon avatars are the default and stay supported; realistic avatars are in scope too ([ADR-0052](docs/adr/0052-realistic-avatars-are-in-scope.md)). Do not build features that imitate a real, named person. Look at screenshots of any visual change before calling it done (`make demo`).
 - Third-party assets (avatars, voices, libraries) need their licence recorded before they are committed.
 - Decisions go in [docs/adr](docs/adr), one per file. If a doc and the code disagree, trust the code and fix the doc.
 
