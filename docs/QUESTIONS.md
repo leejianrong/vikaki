@@ -27,7 +27,7 @@ None. Round 1 closed 2026-10-07.
 | Q13 | Failure behaviour | ASSUMED | Fall back to idle and emit `error`, never a frozen frame | PLAN §Implementation decisions |
 | Q14 | Interfaces | ASSUMED | Page, WebSocket and CLI share one hub and one write path | PLAN §Shape |
 | Q15 | Stack and delivery | ASSUMED | TypeScript monorepo, Node, Vite, no Electron. Browser extension for web meetings, OBS then window share as fallbacks. Language rationale recorded after Jian asked why not Python or Go | ADR-0003, ADR-0006 |
-| Q32 | Visual direction | DECIDED | Cartoon-first, cute. No realism or human mimicry. Photoreal renderers are non-goals | ADR-0005 |
+| Q32 | Visual direction | DECIDED | Cartoon-first for M1; realism now in scope (changed 2026-12-25) | ADR-0052 (supersedes ADR-0005) |
 | Q34 | 2D renderers | DECIDED | Allowed alongside VRM. VRM stays the default and the board order is unchanged | ADR-0008 |
 | Q35 | Mouth fallback under strict CSP | DECIDED | Amplitude-only mouth when wLipSync is blocked; reported as `mouthKind` | ADR-0009 |
 | Q33 | Doodle avatars | DEFERRED | User-drawn face plus a mouth doodle per vowel, animated by a 2D sprite renderer. Post-M1 idea, needs the renderer interface seam | PLAN §Deferred and recorded |

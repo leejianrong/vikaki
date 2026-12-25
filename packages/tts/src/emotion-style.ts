@@ -1,5 +1,5 @@
 // What to tell a provider that takes free-text direction (gpt-4o-mini-tts `instructions`, Qwen3-TTS `instruct`) for a line with this emotion (VIK-140).
-// Plain words, in the table's voice: warm and a little playful, never a realistic human impression (ADR-0005 keeps the look cartoon-first; the voice follows).
+// Plain words, in the table's voice: warm and a little playful, the default cartoon table voice (a realistic-human voice style is allowed since ADR-0052, but not set here).
 
 const BY_EMOTION: Record<string, string> = {
   neutral: "Calm and friendly, at an easy pace.",
