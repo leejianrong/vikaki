@@ -420,7 +420,7 @@ def test_a_player_who_goes_broke_buys_back_in_and_the_session_goes_on():
 
 
 def test_stack_and_blinds_can_be_set_on_the_command_line(capsys):
-    assert main(["play", "--table", TABLE, "--fake-llm", "--no-hub", "--hands", "1", "--stack", "60", "--blinds", "5/10", "--no-reactions"]) == 0
+    assert main(["play", "--table", TABLE, "--fake-llm", "--no-hub", "--hands", "1", "--stack", "60", "--blinds", "5/10", "--no-reactions", "--seed", "1"]) == 0
     out = capsys.readouterr().out
     assert "--- hand 1: seat-1 60, seat-2 60, seat-3 60" in out
     # the big blind was 10: the hand's first lines are played over blinds of 5 and 10, so the stacks are no longer all 60 after it
