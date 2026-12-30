@@ -30,7 +30,7 @@ try {
     page.on("pageerror", (e) => console.error("pageerror:", e.message));
     await page.goto(`http://127.0.0.1:${port}/?${qs}`);
     await page.waitForFunction(() => window.__spike?.ready, null, { timeout: 60000 });
-    if (i === 0) console.log(JSON.stringify(await page.evaluate(() => ({ info: window.__spike.info, size: window.__spike.size, sample: window.__spike.sample, cam: window.__spike.camera, ctr: window.__spike.ctr, seat: window.__spike.seatDebug })), null, 1).slice(0, 1500));
+    if (i === 0) console.log(JSON.stringify(await page.evaluate(() => ({ info: window.__spike.info, size: window.__spike.size, sample: window.__spike.sample, cam: window.__spike.camera, ctr: window.__spike.ctr, seat: window.__spike.seatDebug, hands: window.__spike.hands })), null, 1));
     const out = join(outdir, `shot-${i}-${qs.replace(/[^\w]+/g, "_") || "default"}.png`);
     await page.screenshot({ path: out });
     console.log("wrote", out);
