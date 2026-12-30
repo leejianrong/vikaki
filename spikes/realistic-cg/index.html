@@ -26,7 +26,7 @@ scene.add(fbx);
 fbx.updateMatrixWorld(true);
 
 const tga = new TGALoader();
-const tex = async (n, srgb = true) => { const t = await tga.loadAsync(`/asset/f014_${n}.tga`); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; return t; };
+const tex = async (n, srgb = true) => { const t = await tga.loadAsync(`/asset/f014_${n}.tga`); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.flipY = q.get("flip") !== "0"; return t; };
 const opac = await tex("opacity_color");
 const maps = { head: [await tex("head_color"), await tex("head_normal", false)], body: [await tex("body_color"), await tex("body_normal", false)] };
 const info = [];
@@ -66,11 +66,14 @@ function setViseme(name, w = 1) {
 function seat() {
   const r = (n, x, y, z) => bone(n) && bone(n).rotation.set(x, y, z);
   const P = JSON.parse(q.get("pose") ?? "{}");
-  const t = P.thigh ?? -Math.PI / 2, c = P.calf ?? Math.PI / 2, ua = P.upper ?? 0.5, fa = P.fore ?? -1.2;
+  const t = P.thigh ?? Math.PI / 2, c = P.calf ?? -Math.PI / 2, ua = P.upper ?? 1.0, fa = P.fore ?? -0.9;
   window.__seatDebug = { thighRest: bone("Bip01 L Thigh")?.rotation.toArray(), calfRest: bone("Bip01 L Calf")?.rotation.toArray() };
+  const root = bone("Bip01"); // lower the whole body onto a chair: world y of the pelvis down by `drop`
+  if (root) { const w = root.getWorldPosition(new THREE.Vector3()); w.y -= P.drop ?? 0.42; root.position.copy(root.parent.worldToLocal(w)); }
   for (const s of ["L", "R"]) {
     const th = bone(`Bip01 ${s} Thigh`), ca = bone(`Bip01 ${s} Calf`), up = bone(`Bip01 ${s} UpperArm`), fo = bone(`Bip01 ${s} Forearm`);
-    th?.rotateZ(t); ca?.rotateZ(c); up?.rotateY(ua * (s === "L" ? 1 : -1)); fo?.rotateY(fa * (s === "L" ? 1 : -1));
+    const sg = s === "L" ? 1 : -1, ax = P.axis ?? "Y"; // upper arm swings about Y (mirrored); the forearm bends forward about Z (same sign both sides)
+    th?.rotateZ(t); ca?.rotateZ(c); up?.["rotate" + ax](ua * sg); fo?.["rotate" + (P.faxis ?? "Z")](fa);
   }
 }
 if (q.get("seat") !== "0") seat();
@@ -82,7 +85,11 @@ const box = new THREE.Box3().setFromObject(fbx);
 const size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
 const shot = q.get("shot") ?? "full";
 if (shot === "face") { const head = bone("Bip01 Head").getWorldPosition(new THREE.Vector3()); camera.position.set(head.x, head.y + 0.02, head.z + 0.75); camera.lookAt(head.x, head.y + 0.02, head.z); }
-else { camera.position.set(ctr.x, ctr.y, ctr.z + size.y * 2.2); camera.lookAt(ctr); }
+else { // whole seated body from a fixed frame (the rest-pose box is wrong once seated)
+  const head = bone("Bip01 Head").getWorldPosition(new THREE.Vector3()), pel = bone("Bip01 Pelvis").getWorldPosition(new THREE.Vector3());
+  const mid = (head.y + 0.0) / 2; camera.position.set(0, mid + 0.1, 4.2); camera.lookAt(0, mid, 0);
+}
 renderer.render(scene, camera);
-window.__spike = { ready: true, sample: morphs[0] ? Object.entries(morphs[0].morphTargetDictionary).filter(([k])=>/Smile|JawOpen/.test(k)).map(([k,i])=>[k,morphs[0].morphTargetInfluences[i]]) : [], boneNames: Object.keys(bones).slice(0, 6), camera: camera.position.toArray(), ctr: ctr.toArray(), info, size: size.toArray(), setViseme, set, render: () => renderer.render(scene, camera), morphNames: morphs[0] ? Object.keys(morphs[0].morphTargetDictionary).slice(0, 8) : [], seatDebug: window.__seatDebug };
+const wp = (n) => bone(n).getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(3));
+window.__spike = { ready: true, hands: { L: wp("Bip01 L Hand"), R: wp("Bip01 R Hand"), head: wp("Bip01 Head"), pelvis: wp("Bip01 Pelvis"), lknee: wp("Bip01 L Calf") }, sample: morphs[0] ? Object.entries(morphs[0].morphTargetDictionary).filter(([k])=>/Smile|JawOpen/.test(k)).map(([k,i])=>[k,morphs[0].morphTargetInfluences[i]]) : [], boneNames: Object.keys(bones).slice(0, 6), camera: camera.position.toArray(), ctr: ctr.toArray(), info, size: size.toArray(), setViseme, set, render: () => renderer.render(scene, camera), morphNames: morphs[0] ? Object.keys(morphs[0].morphTargetDictionary).slice(0, 8) : [], seatDebug: window.__seatDebug };
 </script>
