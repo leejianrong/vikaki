@@ -4,7 +4,7 @@ For a game that frames `/avatar` in an `<iframe>` so its players have faces and 
 
 **To see all of this working, run `make demo-embed`.** It builds, starts a hub and a stand-in game page on two different ports (free ones, starting at 8765 and 8787, so it does not clash with another project) and opens the page: the duet layout in a frame with a placeholder dial in the clear band, a box to type a line for either seat, Start sound (the `unlock` message), Cancel, and two logs, one for what the frame posts to the page and one for what the game server's drivers hear. Add `--tts kokoro` through `pnpm --silent vikaki embed-demo` for the real voice after `make install-voice`.
 
-Each section below says which card added it. Pin to the commit named on that card.
+Each section below says which card added it. To pin a version, see "Stability" below.
 
 Your game draws its own panels, dials and captions around the frame: there is no generic overlay message to ask the page to draw them ([ADR-0045](adr/0045-games-draw-their-own-panels-around-the-avatar-page.md)). Use `names=1` and `captions=1` if the page's own plates and transcript are enough, and the speech events below to follow who is speaking.
 
