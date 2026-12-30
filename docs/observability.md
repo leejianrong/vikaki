@@ -1,10 +1,8 @@
 # Observability
 
-How to see what the avatar is doing and saying, without a person listening. The phases below were agreed with Jian; where each stands is in [STATUS.md](STATUS.md).
+How to see what the avatar is doing and saying, without a person listening: a debug recorder on the server, a timeline the page keeps, a dock that draws it, a lip-sync scorecard and a comparison of the mouths. Where each stands is in [STATUS.md](STATUS.md); the testing strategy is in [testing.md](testing.md).
 
-**Plan.** Phase 1: a debug recorder (`--debug-dir`: per-utterance wav, spectrogram PNG, metrics JSON, text, timings) and a speech-versus-buzz gate as a test. Phase 2: live and per-utterance spectrograms, a karaoke highlight on the current word (estimated word timings, because Kokoro's ONNX model outputs only a waveform), and a timeline view. Phase 3: phoneme-driven lip sync scored by a lip-sync scorecard (deferred). The testing strategy is in [testing.md](testing.md).
-
-## Phase 1: the debug recorder
+## The debug recorder
 
 ```bash
 pnpm serve --debug-dir .vikaki/debug     # any speech engine; "off" disables it
@@ -36,7 +34,7 @@ The gate lives in `packages/audio/src/metrics.ts` and is tested against a commit
 
 Inspect any file by hand: `pnpm exec tsx scripts/probe-audio.ts some.wav` prints the numbers and writes a spectrogram next to it.
 
-## Phase 2, part 1: the page records its own timeline
+## The page records its own timeline
 
 The avatar page can remember what it did, on one clock (milliseconds since the page started, from `performance.now()`). It is on in the speech demo and with `?timeline=1`, and reachable as `window.__vikaki.timeline` (`TimelineRecorder`, `packages/engine/src/timeline.ts`):
 
@@ -51,7 +49,9 @@ The avatar page can remember what it did, on one clock (milliseconds since the p
 
 **When audio is heard.** Audio is scheduled on the Web Audio clock. `Output.perfMs` converts that to the page clock using the context's output timestamp, which includes the output device's latency; while the browser has not yet allowed sound, the page's own clock is used. An e2e test checks that the `started` event falls within 250 ms of the first piece's scheduled start on a normal machine.
 
-## Phase 2, part 2: the timeline dock
+**The microphone on the timeline.** With `?mode=mic&timeline=1` the recorder keeps the microphone's phrases: a loudness gate (RMS 0.02) opens a phrase (with 150 ms before it), half a second of quiet ends it, and each phrase is an utterance (`mic-1`, `mic-2`, ...) with its audio and no pieces, `source: "mic"` in the JSON, and `mic:started` / `mic:finished` on the events lane. Audio is kept at 16 kHz or less and at most 120 seconds in all (the oldest phrase goes first), and a phrase over 60 seconds is cut and another begun. When the page stalls for more than half a second between two reads, the open phrase ends at the last read and no earlier audio is kept as preroll, so one stall never stretches a phrase over seconds nobody recorded (VIK-53; this was the cause of the flaky `mic-timeline` e2e on two cores). Add `&dock=1` to show the dock (it is mounted by the speech demo otherwise): reviewing a phrase draws its waveform, spectrum and mouth, and `Save JSON` includes the audio.
+
+## The timeline dock
 
 The speech demo has a **Timeline** dock under the avatar. Pick **Live** (the last 8 seconds, with a "now" line) or any spoken line from the list to review it. Lanes, top to bottom, on one time axis:
 
@@ -69,10 +69,9 @@ The speech demo has a **Timeline** dock under the avatar. Pick **Live** (the las
 
 **What the first real-speech timelines showed**
 - Kokoro leaves about 0.7 s of silence between sentences, inside each sentence's audio.
-- The page reported `started` as soon as audio played, but the driver was told 1.45 s later in one run, because the hub's event loop stalled up to 1.8 s while Kokoro made the next sentence (measured with `scripts/probe-hub-lag.ts`). Fixed by running the voice in a worker thread (ADR-0013, VIK-36): the stall is now under 20 ms and the driver hears `started` within 10 ms.
 - With the test voice, the mouth takes about 0.7 s to open fully at the start of an utterance, and sags between sentences.
 
-## Phase 2, part 3: karaoke
+## Karaoke: the word being said
 
 In the speech demo, **Now speaking** shows the words of the latest line and puts a red dot on the one being said; words already said turn dark. The timeline's words lane draws each word as its own pill, with the same dot on the current one in the live view. A word stays current through a pause until the next begins.
 
@@ -81,7 +80,7 @@ In the speech demo, **Now speaking** shows the words of the latest line and puts
 2. Share that stretch among the words by syllable count (a rough counter; a comma or full stop adds a pause's worth).
 3. Move each boundary to a real pause if one is nearby (the whole quiet stretch is left out of both words); otherwise to the quietest frame, with dips far from the expected place discounted, so a closure inside "Shall" is not taken for its end.
 
-On six real Kokoro clips (46 words) only 2 words had a duration more than 2.5 times or less than 0.4 times their syllable share ("quick" at 55 ms and "if" at 30 ms), against 5 without the distance penalty. That compares against syllable share, not a true alignment, which I do not have. By eye on the timeline the boundaries fall on the bursts of sound.
+On six real Kokoro clips (46 words) only 2 words had a duration more than 2.5 times or less than 0.4 times their syllable share ("quick" at 55 ms and "if" at 30 ms), against 5 without the distance penalty. That compares against syllable share, not a true alignment, which we do not have. By eye on the timeline the boundaries fall on the bursts of sound.
 
 It sits behind the `WordTimer` type (`(text, samples, rate) => {word, start, end}[]`), and `TimelineRecorder` takes one as an option, so a source that knows the real durations can replace it. The words are exported in the timeline JSON (`pieces[].words`, in timeline milliseconds).
 
@@ -89,7 +88,7 @@ It sits behind the `WordTimer` type (`(text, samples, rate) => {word, start, end
 
 **Limits.** The microphone has no words (it has no text), so no karaoke or sentence pills. Its phrases are recorded (see below), but the audio is read from the analyser every other frame, so on a page that keeps up it is continuous and on one that stalls it has gaps rather than invented sound. 
 
-## Phase 3, part 1: the lip-sync scorecard
+## The lip-sync scorecard
 
 `make lipsync-scorecard` (VIK-49) plays eight recorded lines through the real page and scores how the mouth followed each one. It is the measure the phoneme work (VIK-50, VIK-51) will be judged by; nothing has been changed to improve the numbers yet. The lines are Kokoro speech, committed as fixtures (`packages/audio/test/fixtures/scorecard/`, what each says is in its README) and replayed by a stand-in engine, so a run costs nothing, needs no voice installed and says the same words every time. The mouth is what the page's own timeline recorded (the commanded mouth shapes, added into one openness), and the maths is `scoreLine` in `packages/audio/src/scorecard.ts`, tested on its own against signals whose right answers are known.
 
@@ -133,7 +132,7 @@ Run to run the mean moved by under 0.02 in match and 7 ms in lag, and each line 
 Regenerate the recordings with `scripts/make-speech-fixture.ts` (needs `make install-voice`); see the fixtures' README.
 
 
-## Phase 3, part 2: the phoneme mouth, compared (VIK-50, VIK-51)
+## The phoneme mouth, compared (VIK-50, VIK-51)
 
 With the hub started with `--phonemes` ([ADR-0047](adr/0047-phonemes-come-from-kokoros-own-phonemizer-and-are-timed-from-the-audio.md)) the page knows which phonemes each piece of speech was and when, and can drive the mouth from them. `?mouth=audio|phoneme|hybrid` picks the mouth on the avatar page and the table page ([ADR-0048](adr/0048-the-default-mouth-is-hybrid-and-falls-back-to-the-audio.md)):
 
@@ -172,16 +171,8 @@ The first comparison, made with eSpeak NG's phonemes (a quieter machine, a load 
 
 **Caveats.** The scores are inside this machine's noise for anything under about 0.05 in match or 30 ms in lag; run on a quiet machine before trusting a small difference. The phoneme times are estimated from the audio (the model returns none), so a mouth that follows them is no better than the estimate. Eight lines, three voices, English only (the dictionary is American English). A real ear and eye on a real call machine have not judged this.
 
-## What this cannot tell you
+## Limits
 
 It cannot say whether speech sounds good or is the right words, only that it is speech-like. Whether the mouth follows the voice is the lip-sync scorecard above.
 
-**First-speech freeze under software WebGL.** In headless Chromium with software WebGL (what CI and the e2e suite use), the page freezes for about 0.7 to 1 s shortly after the first speech starts: a trace (`scripts/probe-trace.ts`) shows one main-thread task of about 800 ms with 4 ms of JavaScript in it and a 714 ms GPU task beside it, plus about 200 ms of timeline-dock drawing. On a real GPU the same work is a few milliseconds. The karaoke dot and the display of a short word can skip during that freeze, so the karaoke e2e only excuses a missed word when a freeze overlaps that word (`scripts/probe-jank.ts` measures the gaps). Related: VIK-42 (long spectrograms are drawn in one go).
-
-**Framing without eye bones.** Neither bundled avatar has eye bones. Framing used to guess the eye line as 55% of the way from the head bone to the top of the model, which cropped Snowy (the top hat is counted). It now reads the eye line from the model: the blink expression moves only the eyelid vertices, so their average height is where the eyes are (`VrmAvatar.blinkEyeLevel`). Cookieman moves about 2.5 cm; Snowy about 10 cm.
-
-**Spectrograms of long lines.** The dock used to compute every 8 ms frame of a line the first time it was drawn: 85 ms for 30 s of speech, 320 ms for two minutes, 1.5 s for ten minutes (`scripts/probe-spectrogram.ts`). It now computes only the frames the picture's columns need (about one per pixel column) and a bounded scan for the loudest frame that sets the colour scale (exact up to 600 frames, an even spread plus the loudest sample's neighbourhood beyond that), so a ten-minute line draws in about 70 ms like a short one, and a redraw of the same view computes nothing.
-
-**Sound allowed part-way through a line.** Before the browser lets the page make sound, speech is timed on the page clock; once it does, on the audio context's clock, which counts from when the context was made, so the two differ by about a second. `Playback` reset its schedule at the switch but kept the time its first slice was due, noted on the old clock, so a line whose first audio was not yet heard at the switch compared the new clock to the old one and reported `speech_started` late (by that offset; with a larger gap, never). It now forgets that time at the switch and reports the start when the first slice scheduled on the new clock is heard. What had been scheduled before the switch went to the silent output and is not replayed. Covered by unit tests with a fake output whose clock changes (the gap is exaggerated there so a mix-up cannot hide); there is no e2e, because in a real page the offset is small and cannot be asserted without flaking on CI.
-
-**The microphone on the timeline.** With `?mode=mic&timeline=1` the recorder keeps the microphone's phrases: a loudness gate (RMS 0.02) opens a phrase (with 150 ms before it), half a second of quiet ends it, and each phrase is an utterance (`mic-1`, `mic-2`, ...) with its audio and no pieces, `source: "mic"` in the JSON, and `mic:started` / `mic:finished` on the events lane. Audio is kept at 16 kHz or less and at most 120 seconds in all (the oldest phrase goes first), and a phrase over 60 seconds is cut and another begun. When the page stalls for more than half a second between two reads, the open phrase ends at the last read and no earlier audio is kept as preroll, so one stall never stretches a phrase over seconds nobody recorded (VIK-53; this was the cause of the flaky `mic-timeline` e2e on two cores). Add `&dock=1` to show the dock (it is mounted by the speech demo otherwise): reviewing a phrase draws its waveform, spectrum and mouth, and `Save JSON` includes the audio.
+**First-speech freeze under software WebGL.** In headless Chromium with software WebGL (what CI and the e2e suite use), the page freezes for about 0.7 to 1 s shortly after the first speech starts: a trace (`scripts/probe-trace.ts`) shows one main-thread task of about 800 ms with 4 ms of JavaScript in it and a 714 ms GPU task beside it, plus about 200 ms of timeline-dock drawing. On a real GPU the same work is a few milliseconds. The karaoke dot and the display of a short word can skip during that freeze, so the karaoke e2e only excuses a missed word when a freeze overlaps that word (`scripts/probe-jank.ts` measures the gaps).
