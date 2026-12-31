@@ -81,6 +81,7 @@ setViseme(q.get("v"), 1);
 if (q.get("blink")) { set("AK_09_EyeBlinkLeft", 1); set("AK_10_EyeBlinkRight", 1); }
 if (q.get("smile")) { set("AK_44_MouthSmileLeft", 0.6); set("AK_45_MouthSmileRight", 0.6); }
 
+if (q.get("morphs")) console.log("MORPHS " + Object.keys(morphs[0].morphTargetDictionary).map((k) => k.split(".").pop()).filter((k) => /^AK_/.test(k)).join("|"));
 if (q.get("bones")) console.log("BONES " + Object.keys(bones).join("|"));
 if (q.get("headaxis")) { // which local axis nods, turns and tilts the head: print where the nose points after +0.5 rad about each
   const h = bone("Bip01 Head"), eye = bone("Bip01 Head"); const before = new THREE.Vector3(0, 0, 1);
