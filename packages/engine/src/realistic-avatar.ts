@@ -1,0 +1,210 @@
+import { Box3, Object3D, Quaternion, Vector3, type Mesh } from "three";
+import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
+import { VISEMES, type AvatarFraming, type HeadPose, type SceneAvatar, type SeatPose, type VisemeWeights } from "./renderer.ts";
+import type { ArmOffsets } from "./arm-act.ts";
+import { LEAN_BACK } from "./extras.ts";
+import { DEFAULT_SEAT_POSE, handHeight, kneeReach, type BoneOf } from "./seat-pose.ts";
+import { ROCKETBOX_RIG, type RealisticRig } from "./realistic-rigs.ts";
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+const AXIS = { X: new Vector3(1, 0, 0), Y: new Vector3(0, 1, 0), Z: new Vector3(0, 0, 1) };
+const turn = (axis: "X" | "Y" | "Z", angle: number) => new Quaternion().setFromAxisAngle(AXIS[axis], angle);
+
+type Arm = { forward: number; down: number; elbow: number };
+type Morph = { mesh: Mesh; index: number };
+
+/**
+ * A realistic, rigged character (an FBX or glTF with ARKit-style morph targets and a Biped-style skeleton) behind `SceneAvatar` (VIK-168, ADR-0052).
+ * Lip sync, blink, head, seat and arm acts reach it exactly as they reach a VRM. What is specific to one asset is in a `RealisticRig`.
+ * Every pose is the bone's rest rotation times a turn, so setting it twice never adds up.
+ */
+export class RealisticAvatar implements SceneAvatar {
+  private readonly rest = new Map<Object3D, Quaternion>();
+  private readonly morphs = new Map<string, Morph[]>();
+  private applied: VisemeWeights = {};
+  private armBase: Arm | undefined;
+  private armsMoved = false;
+  private readonly rootRest: Vector3 | undefined;
+  private readonly standingHipsY: number;
+
+  constructor(
+    readonly scene: Object3D,
+    private readonly rig: RealisticRig = ROCKETBOX_RIG,
+  ) {
+    scene.traverse((o) => {
+      const mesh = o as Mesh;
+      const dict = mesh.morphTargetDictionary;
+      if (!mesh.isMesh || !dict || !mesh.morphTargetInfluences) return;
+      for (const [name, index] of Object.entries(dict)) {
+        const key = name.slice(name.lastIndexOf(".") + 1); // "blendShape1.AK_25_JawOpen" -> "AK_25_JawOpen"
+        (this.morphs.get(key) ?? this.morphs.set(key, []).get(key)!).push({ mesh, index });
+      }
+    });
+    for (const n of this.allBones()) this.rest.set(n, n.quaternion.clone());
+    scene.updateMatrixWorld(true);
+    this.rootRest = this.node(rig.bones.root)?.position.clone();
+    this.standingHipsY = this.node(rig.bones.hips)?.getWorldPosition(new Vector3()).y ?? 0;
+  }
+
+  /** Load an FBX (the loader leaves the model in centimetres, so it is scaled to `rig.height`). Textures are the caller's: set them on the materials before showing it. */
+  static async load(url: string, rig: RealisticRig = ROCKETBOX_RIG): Promise<RealisticAvatar> {
+    const fbx = await new FBXLoader().loadAsync(url);
+    const h = new Box3().setFromObject(fbx).getSize(new Vector3()).y;
+    if (h > 0) fbx.scale.setScalar(rig.height / h);
+    fbx.updateMatrixWorld(true);
+    return new RealisticAvatar(fbx, rig);
+  }
+
+  private node(name: string | undefined): Object3D | null {
+    return (name && this.scene.getObjectByName(name)) || null;
+  }
+
+  private allBones(): Object3D[] {
+    const b = this.rig.bones;
+    const names = [b.hips, b.head, ...b.spine, b.leftEye, b.rightEye, ...[b.left, b.right].flatMap((s) => [s.upperArm, s.foreArm, s.hand, s.thigh, s.calf])];
+    return names.map((n) => this.node(n)).filter((n): n is Object3D => n != null);
+  }
+
+  /** Put a bone at its rest rotation turned by `turns`, applied in order. */
+  private pose(name: string | undefined, ...turns: Quaternion[]): void {
+    const n = this.node(name);
+    const rest = n && this.rest.get(n);
+    if (!n || !rest) return;
+    n.quaternion.copy(rest);
+    for (const t of turns) n.quaternion.multiply(t);
+  }
+
+  private setMorph(key: string, value: number): void {
+    for (const m of this.morphs.get(key) ?? []) m.mesh.morphTargetInfluences![m.index] = value;
+  }
+
+  setVisemes(weights: VisemeWeights): void {
+    const total = new Map<string, number>();
+    for (const v of VISEMES) {
+      const w = clamp01(weights[v] ?? 0);
+      for (const [morph, k] of Object.entries(this.rig.visemes[v])) total.set(morph, (total.get(morph) ?? 0) + w * k);
+    }
+    for (const [morph, value] of total) this.setMorph(morph, clamp01(value));
+    this.applied = Object.fromEntries(VISEMES.map((v) => [v, clamp01(weights[v] ?? 0)]));
+  }
+
+  appliedVisemes(): VisemeWeights {
+    return { ...this.applied };
+  }
+
+  setBlink(amount: number): void {
+    for (const m of this.rig.blink) this.setMorph(m, clamp01(amount));
+  }
+
+  setHeadPose(p: HeadPose): void {
+    const a = this.rig.axes;
+    this.pose(this.rig.bones.head, turn(a.headYaw, p.yaw), turn(a.headPitch, p.pitch), turn(a.headRoll, p.roll));
+  }
+
+  update(_dt: number): void {
+    // No spring bones or physics to advance: every pose is set directly.
+  }
+
+  setHeadHidden(hidden: boolean): void {
+    this.node(this.rig.bones.head)?.scale.setScalar(hidden ? 0.001 : 1);
+  }
+
+  /** Lean back by tipping the spine (VIK-106); the arms hang from it, so the hands come along. */
+  setLean(amount: number): void {
+    const bones = this.rig.bones.spine;
+    const each = (-LEAN_BACK * clamp01(amount)) / bones.length;
+    for (const n of bones) this.pose(n, turn(this.rig.axes.headPitch, each));
+  }
+
+  private get canSeat(): boolean {
+    return this.node(this.rig.bones.hips) != null;
+  }
+
+  /**
+   * Sit: thighs forward, shins down, the root lowered by `hipDrop` of the hips' standing height, upper arms down and forearms bent. `forward` has no
+   * meaning for this rig (the forearm carries the reach). Call once, standing in the rest pose.
+   */
+  seat(pose?: SeatPose): boolean {
+    if (!this.canSeat) return false;
+    const hipDrop = pose?.hipDrop ?? DEFAULT_SEAT_POSE.hipDrop;
+    const root = this.node(this.rig.bones.root);
+    if (root?.parent && this.rootRest) {
+      root.position.copy(this.rootRest); // from the rest position every time, so a second `seat()` does not sink further
+      this.scene.updateMatrixWorld(true);
+      const w = root.getWorldPosition(new Vector3());
+      w.y -= hipDrop * this.standingHipsY;
+      root.position.copy(root.parent.worldToLocal(w));
+    }
+    const swing = this.rig.axes.legSwing;
+    for (const s of [this.rig.bones.left, this.rig.bones.right]) {
+      this.pose(s.thigh, turn(swing, Math.PI / 2));
+      this.pose(s.calf, turn(swing, -Math.PI / 2));
+    }
+    const arms = pose?.arms ?? DEFAULT_SEAT_POSE.arms;
+    this.armBase = arms === "hang" ? undefined : { ...arms };
+    this.poseArms(arms === "hang" ? { forward: 0, down: 0, elbow: 0 } : arms);
+    this.scene.updateMatrixWorld(true);
+    return true;
+  }
+
+  private poseArms(a: Arm): void {
+    const { armDown, elbowBend } = this.rig.axes;
+    for (const [s, sign] of [[this.rig.bones.left, 1], [this.rig.bones.right, -1]] as const) {
+      this.pose(s.upperArm, turn(armDown, sign * a.down));
+      this.pose(s.foreArm, turn(elbowBend, -a.elbow));
+    }
+  }
+
+  canAct(): boolean {
+    const b = this.rig.bones;
+    return this.armBase !== undefined && [b.left.upperArm, b.right.upperArm, b.left.foreArm, b.right.foreArm].every((n) => this.node(n) != null);
+  }
+
+  setArmOffsets(o: ArmOffsets): void {
+    const base = this.armBase;
+    if (!base) return;
+    const moved = [o.left, o.right].some((a) => a.forward !== 0 || a.down !== 0 || a.elbow !== 0);
+    if (!moved && !this.armsMoved) return;
+    this.armsMoved = moved;
+    const { armDown, elbowBend } = this.rig.axes;
+    for (const [s, sign, d] of [[this.rig.bones.left, 1, o.left], [this.rig.bones.right, -1, o.right]] as const) {
+      this.pose(s.upperArm, turn(armDown, sign * (base.down + d.down)));
+      this.pose(s.foreArm, turn(elbowBend, -(base.elbow + d.elbow)));
+    }
+  }
+
+  /** The VRM bone names the shared seat helpers ask for, answered with this rig's bones. */
+  private readonly boneOf: BoneOf = (name) => {
+    const b = this.rig.bones;
+    const side = name.startsWith("left") ? b.left : b.right;
+    const map: Record<string, string> = { hips: b.hips, spine: b.spine[0]!, chest: b.spine[b.spine.length - 1]!, UpperArm: side.upperArm, LowerArm: side.foreArm, UpperLeg: side.thigh, LowerLeg: side.calf, Hand: side.hand };
+    const key = name === "hips" || name === "spine" || name === "chest" ? name : name.replace(/^(left|right)/, "");
+    return this.node(map[key]);
+  };
+
+  kneeReach(dirX: number, dirZ: number): number | undefined {
+    this.scene.updateMatrixWorld(true);
+    return kneeReach(this.boneOf, dirX, dirZ);
+  }
+
+  handHeight(): number | undefined {
+    this.scene.updateMatrixWorld(true);
+    return handHeight(this.boneOf);
+  }
+
+  framing(): AvatarFraming {
+    this.scene.updateMatrixWorld(true);
+    const headBone = this.node(this.rig.bones.head);
+    const head = headBone ? headBone.getWorldPosition(new Vector3()) : new Vector3(0, this.rig.height * 0.88, 0);
+    const eyes = [this.rig.bones.leftEye, this.rig.bones.rightEye].map((n) => this.node(n)).filter((n): n is Object3D => n != null).map((n) => n.getWorldPosition(new Vector3()).y);
+    const [l, r] = [this.node(this.rig.bones.left.upperArm), this.node(this.rig.bones.right.upperArm)];
+    const width = l && r ? Math.max(0.3, l.getWorldPosition(new Vector3()).distanceTo(r.getWorldPosition(new Vector3())) * 1.5) : 0.6;
+    return {
+      head: { x: head.x, y: head.y, z: head.z },
+      top: head.y + this.rig.headTop,
+      eyeLevel: eyes.length > 0 ? eyes.reduce((a, b) => a + b, 0) / eyes.length : head.y + 0.06,
+      eyeBones: eyes.length > 0,
+      width,
+    };
+  }
+}

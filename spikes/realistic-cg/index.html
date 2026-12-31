@@ -81,6 +81,16 @@ setViseme(q.get("v"), 1);
 if (q.get("blink")) { set("AK_09_EyeBlinkLeft", 1); set("AK_10_EyeBlinkRight", 1); }
 if (q.get("smile")) { set("AK_44_MouthSmileLeft", 0.6); set("AK_45_MouthSmileRight", 0.6); }
 
+if (q.get("bones")) console.log("BONES " + Object.keys(bones).join("|"));
+if (q.get("headaxis")) { // which local axis nods, turns and tilts the head: print where the nose points after +0.5 rad about each
+  const h = bone("Bip01 Head"), eye = bone("Bip01 Head"); const before = new THREE.Vector3(0, 0, 1);
+  for (const ax of ["X", "Y", "Z"]) { h.rotation.set(0, 0, 0); h["rotate" + ax](0.5); h.updateMatrixWorld(true);
+    const dirW = new THREE.Vector3(); const m = new THREE.Matrix4().extractRotation(h.matrixWorld);
+    const tip = morphs[0].parent; // unused
+    const nose = new THREE.Vector3(0, 0, 1).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(h.rotation));
+    console.log("HEAD " + ax + " local " + JSON.stringify(h.rotation.toArray().slice(0,3)) + " world x-axis " + JSON.stringify(new THREE.Vector3().setFromMatrixColumn(h.matrixWorld,0).normalize().toArray().map(v=>+v.toFixed(2))) + " y " + JSON.stringify(new THREE.Vector3().setFromMatrixColumn(h.matrixWorld,1).normalize().toArray().map(v=>+v.toFixed(2))) + " z " + JSON.stringify(new THREE.Vector3().setFromMatrixColumn(h.matrixWorld,2).normalize().toArray().map(v=>+v.toFixed(2)))); }
+  h.rotation.set(0,0,0);
+}
 const box = new THREE.Box3().setFromObject(fbx);
 const size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
 const shot = q.get("shot") ?? "full";
