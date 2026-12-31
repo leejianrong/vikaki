@@ -2,7 +2,7 @@ import { Box3, DoubleSide, Object3D, Quaternion, SRGBColorSpace, Texture, Textur
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { TGALoader } from "three/addons/loaders/TGALoader.js";
-import { VISEMES, type AvatarFraming, type HeadPose, type SceneAvatar, type SeatPose, type VisemeWeights } from "./renderer.ts";
+import { VISEMES, type AvatarFraming, type FaceWeights, type HeadPose, type SceneAvatar, type SeatPose, type VisemeWeights } from "./renderer.ts";
 import type { ArmOffsets } from "./arm-act.ts";
 import { LEAN_BACK } from "./extras.ts";
 import { DEFAULT_SEAT_POSE, handHeight, kneeReach, type BoneOf } from "./seat-pose.ts";
@@ -23,6 +23,10 @@ type Morph = { mesh: Mesh; index: number };
 export class RealisticAvatar implements SceneAvatar {
   private readonly rest = new Map<Object3D, Quaternion>();
   private readonly morphs = new Map<string, Morph[]>();
+  /** What each source asks of each morph target; a target shows the sum of them, so a smile and an "ee" add up instead of one erasing the other. */
+  private readonly channels: Record<"mouth" | "blink" | "face" | "gaze", Map<string, number>> = { mouth: new Map(), blink: new Map(), face: new Map(), gaze: new Map() };
+  private lean = 0;
+  private breath = 0;
   private applied: VisemeWeights = {};
   private armBase: Arm | undefined;
   private armsMoved = false;
@@ -83,8 +87,15 @@ export class RealisticAvatar implements SceneAvatar {
     for (const t of turns) n.quaternion.multiply(t);
   }
 
-  private setMorph(key: string, value: number): void {
-    for (const m of this.morphs.get(key) ?? []) m.mesh.morphTargetInfluences![m.index] = value;
+  /** Replace one source's asks and write every target it touched now or before. */
+  private setChannel(name: keyof RealisticAvatar["channels"], next: Map<string, number>): void {
+    const prev = this.channels[name];
+    this.channels[name] = next;
+    for (const key of new Set([...prev.keys(), ...next.keys()])) {
+      let sum = 0;
+      for (const c of Object.values(this.channels)) sum += c.get(key) ?? 0;
+      for (const m of this.morphs.get(key) ?? []) m.mesh.morphTargetInfluences![m.index] = clamp01(sum);
+    }
   }
 
   setVisemes(weights: VisemeWeights): void {
@@ -93,7 +104,7 @@ export class RealisticAvatar implements SceneAvatar {
       const w = clamp01(weights[v] ?? 0);
       for (const [morph, k] of Object.entries(this.rig.visemes[v])) total.set(morph, (total.get(morph) ?? 0) + w * k);
     }
-    for (const [morph, value] of total) this.setMorph(morph, clamp01(value));
+    this.setChannel("mouth", total);
     this.applied = Object.fromEntries(VISEMES.map((v) => [v, clamp01(weights[v] ?? 0)]));
   }
 
@@ -102,7 +113,33 @@ export class RealisticAvatar implements SceneAvatar {
   }
 
   setBlink(amount: number): void {
-    for (const m of this.rig.blink) this.setMorph(m, clamp01(amount));
+    this.setChannel("blink", new Map(this.rig.blink.map((m) => [m, clamp01(amount)])));
+  }
+
+  setFace(face: FaceWeights): void {
+    const total = new Map<string, number>();
+    for (const [channel, morphs] of Object.entries(this.rig.face) as [keyof FaceWeights, Record<string, number>][]) {
+      const w = clamp01(face[channel] ?? 0);
+      for (const [morph, k] of Object.entries(morphs)) total.set(morph, (total.get(morph) ?? 0) + w * k);
+    }
+    this.setChannel("face", total);
+  }
+
+  setGaze(yaw: number, pitch: number): void {
+    const g = this.rig.gaze;
+    const r = this.rig.gazeRange;
+    const turn = (v: number) => Math.min(1, Math.abs(v) / r);
+    const next = new Map<string, number>();
+    // yaw > 0 is toward the avatar's left: its left eye turns out, its right eye in
+    next.set(yaw > 0 ? g.left.out : g.left.in, turn(yaw));
+    next.set(yaw > 0 ? g.right.in : g.right.out, turn(yaw));
+    for (const eye of [g.left, g.right]) next.set(pitch > 0 ? eye.down : eye.up, turn(pitch));
+    this.setChannel("gaze", next);
+  }
+
+  setBreath(amount: number): void {
+    this.breath = clamp01(amount);
+    this.poseSpine();
   }
 
   setHeadPose(p: HeadPose): void {
@@ -120,9 +157,15 @@ export class RealisticAvatar implements SceneAvatar {
 
   /** Lean back by tipping the spine (VIK-106); the arms hang from it, so the hands come along. */
   setLean(amount: number): void {
+    this.lean = clamp01(amount);
+    this.poseSpine();
+  }
+
+  /** The spine's pose is the lean (back) and the breath (a little forward at the top of an in-breath), shared out over its bones. */
+  private poseSpine(): void {
     const bones = this.rig.bones.spine;
-    const each = (-LEAN_BACK * clamp01(amount)) / bones.length;
-    for (const n of bones) this.pose(n, turn(this.rig.axes.headPitch, each));
+    const tip = (-LEAN_BACK * this.lean + this.rig.breath * this.breath) / bones.length;
+    for (const n of bones) this.pose(n, turn(this.rig.axes.headPitch, tip));
   }
 
   private get canSeat(): boolean {
