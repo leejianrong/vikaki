@@ -1,6 +1,8 @@
 import { AmbientLight, DirectionalLight, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import { ArmActs, type Act } from "./arm-act.ts";
 import { Blinker, idlePose, mulberry32 } from "./behaviour.ts";
+import { faceFor, FaceBlend, THINKING_FACE } from "./face-emotion.ts";
+import { GazeDrift } from "./gaze.ts";
 import { EmotionState } from "./emotion.ts";
 import { Gestures } from "./gestures.ts";
 import { ReactionMotion } from "./reaction.ts";
@@ -63,6 +65,9 @@ export function frameBand(camera: PerspectiveCamera, avatar: SceneAvatar, belowH
   return { eyeBones };
 }
 
+/** About 15 breaths a minute. */
+const BREATHS_PER_SECOND = 0.25;
+
 /** Everything that makes an avatar look alive each frame: mouth, blinking, idle sway. */
 export class Puppet {
   private readonly blinker: Blinker;
@@ -91,7 +96,11 @@ export class Puppet {
     private readonly sway = true,
   ) {
     this.blinker = new Blinker(mulberry32(seed), sway);
+    this.gaze = new GazeDrift(mulberry32(seed + 1));
   }
+
+  private readonly gaze: GazeDrift;
+  private readonly face = new FaceBlend();
 
   get blinks(): number {
     return this.blinker.blinks;
@@ -142,6 +151,13 @@ export class Puppet {
     };
     this.avatar.setHeadPose(this.head);
     this.avatar.setArmOffsets?.(this.arms.update(dt));
+    // What only a realistic face shows (VIK-170); a renderer without these methods ignores them. Still mode holds the eyes and chest at rest.
+    if (this.sway) {
+      this.avatar.setBreath?.(0.5 - 0.5 * Math.cos(tau * BREATHS_PER_SECOND * this.elapsed));
+      const g = this.gaze.update(dt, this.emotion.thinking);
+      this.avatar.setGaze?.(g.yaw, g.pitch);
+    }
+    this.avatar.setFace?.(this.face.update(dt, this.emotion.thinking ? THINKING_FACE : faceFor(this.emotion.emotion, this.emotion.intensity)));
     this.avatar.update(dt);
     this.applied = this.avatar.appliedVisemes?.() ?? mouth;
   }

@@ -146,7 +146,7 @@ try {
   const puppet = new Puppet(avatar, seed, params.get("still") !== "1");
   const { head, top } = avatar.framing();
   const symbols = new EmotionSymbols(new Vector3(head.x, (head.y + top) / 2, head.z + 0.05), (top - head.y) * 1.2);
-  scene.add(symbols.group);
+  if (!realistic) scene.add(symbols.group); // the manga marks (a bang, sparkles) suit a cartoon, not a realistic face
   api.setEmotion = (e, i) => puppet.emotion.set(e, i);
   api.setThinking = (on) => puppet.emotion.think(on);
   api.presetPose = poseFor;

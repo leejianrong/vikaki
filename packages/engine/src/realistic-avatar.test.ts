@@ -21,7 +21,8 @@ function stand() {
     add(side.calf, thigh, 0, -0.45);
   }
   const mesh = new Mesh(new BufferGeometry());
-  const names = ["AK_25_JawOpen", "AK_34_MouthLowerDownLeft", "AK_35_MouthLowerDownRight", "AK_46_MouthStretchLeft", "AK_47_MouthStretchRight", "AK_44_MouthSmileLeft", "AK_45_MouthSmileRight", "AK_38_MouthPucker", "AK_32_MouthFunnel", "AK_09_EyeBlinkLeft", "AK_10_EyeBlinkRight"];
+  const rigMorphs = [...Object.values(ROCKETBOX_RIG.face).flatMap((m) => Object.keys(m)), ...[ROCKETBOX_RIG.gaze.left, ROCKETBOX_RIG.gaze.right].flatMap((e) => Object.values(e))];
+  const names = [...new Set(["AK_25_JawOpen", "AK_34_MouthLowerDownLeft", "AK_35_MouthLowerDownRight", "AK_46_MouthStretchLeft", "AK_47_MouthStretchRight", "AK_44_MouthSmileLeft", "AK_45_MouthSmileRight", "AK_38_MouthPucker", "AK_32_MouthFunnel", "AK_09_EyeBlinkLeft", "AK_10_EyeBlinkRight", ...rigMorphs])];
   mesh.morphTargetDictionary = Object.fromEntries(names.map((n, i) => [`blendShape1.${n}`, i]));
   mesh.morphTargetInfluences = names.map(() => 0);
   scene.add(mesh);
@@ -55,6 +56,60 @@ describe("RealisticAvatar mouth and eyes (VIK-168)", () => {
     const { avatar, morph } = stand();
     avatar.setBlink(0.7);
     expect([morph("AK_09_EyeBlinkLeft"), morph("AK_10_EyeBlinkRight")]).toEqual([0.7, 0.7]);
+  });
+});
+
+describe("RealisticAvatar face, gaze and breath (VIK-170)", () => {
+  it("raises the brows and smiles, and clears them again", () => {
+    const { avatar, morph } = stand();
+    avatar.setFace({ browUp: 1, smile: 0.5 });
+    expect(morph("AK_03_BrowInnerUp")).toBeCloseTo(1);
+    expect(morph("AK_04_BrowOuterUpLeft")).toBeCloseTo(0.6);
+    expect(morph("AK_44_MouthSmileLeft")).toBeCloseTo(0.5);
+    avatar.setFace({});
+    expect(morph("AK_03_BrowInnerUp")).toBe(0);
+    expect(morph("AK_44_MouthSmileLeft")).toBe(0);
+  });
+
+  it("adds a smile and an `ee` mouth on the one morph target instead of one erasing the other", () => {
+    const { avatar, morph } = stand();
+    avatar.setVisemes({ ee: 0.5 }); // 0.3 on the smile morph
+    avatar.setFace({ smile: 0.5 }); // 0.5 more
+    expect(morph("AK_44_MouthSmileLeft")).toBeCloseTo(0.8);
+    avatar.setFace({});
+    expect(morph("AK_44_MouthSmileLeft")).toBeCloseTo(0.3); // the mouth's share stays
+    avatar.setVisemes({});
+    expect(morph("AK_44_MouthSmileLeft")).toBe(0);
+  });
+
+  it("turns the eyes: toward the avatar's left is out for the left eye and in for the right; down is down", () => {
+    const { avatar, morph } = stand();
+    avatar.setGaze(0.225, 0.45);
+    expect(morph("AK_15_EyeLookOutLeft")).toBeCloseTo(0.5);
+    expect(morph("AK_14_EyeLookInRight")).toBeCloseTo(0.5);
+    expect(morph("AK_13_EyeLookInLeft")).toBe(0);
+    expect(morph("AK_11_EyeLookDownLeft")).toBeCloseTo(1);
+    avatar.setGaze(-0.225, -0.2);
+    expect(morph("AK_13_EyeLookInLeft")).toBeCloseTo(0.5);
+    expect(morph("AK_15_EyeLookOutLeft")).toBe(0); // the old direction is cleared
+    expect(morph("AK_11_EyeLookDownLeft")).toBe(0);
+    expect(morph("AK_17_EyeLookUpLeft")).toBeGreaterThan(0.4);
+  });
+
+  it("breathes and leans on the same spine, and neither adds up over repeats", () => {
+    const { avatar, scene, b } = stand();
+    const spine = scene.getObjectByName(b.spine[0]!)!;
+    const angle = () => new Euler().setFromQuaternion(spine.quaternion).z;
+    avatar.setBreath(1);
+    const breathing = angle();
+    expect(breathing).toBeGreaterThan(0);
+    avatar.setBreath(1);
+    expect(angle()).toBeCloseTo(breathing);
+    avatar.setLean(1);
+    expect(angle()).toBeLessThan(0); // leaning back wins over one breath
+    avatar.setLean(0);
+    avatar.setBreath(0);
+    expect(angle()).toBeCloseTo(0);
   });
 });
 

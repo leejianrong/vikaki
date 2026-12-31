@@ -20,6 +20,13 @@ export interface RealisticRig {
   visemes: Record<Viseme, Record<string, number>>;
   /** Morph targets that close the eyes. */
   blink: string[];
+  /** Expression channels (brows, smile, frown) as morph targets, like `visemes`. */
+  face: Record<"browUp" | "browDown" | "smile" | "frown", Record<string, number>>;
+  /** Eye-look morphs per eye: turning toward the nose is `in`, away `out`. A full weight is a turn of `gazeRange` radians. */
+  gaze: { left: { in: string; out: string; up: string; down: string }; right: { in: string; out: string; up: string; down: string } };
+  gazeRange: number;
+  /** How far the spine tips forward at the top of a breath, in radians, shared across the spine bones. */
+  breath: number;
   /** Local axes (right-handed turns that match VRM's pitch, yaw and roll). */
   axes: { headPitch: "X" | "Y" | "Z"; headYaw: "X" | "Y" | "Z"; headRoll: "X" | "Y" | "Z"; legSwing: "X" | "Y" | "Z"; armDown: "X" | "Y" | "Z"; elbowBend: "X" | "Y" | "Z" };
   /**
@@ -53,6 +60,18 @@ export const ROCKETBOX_RIG: RealisticRig = {
     oh: { AK_32_MouthFunnel: 0.6, AK_25_JawOpen: 0.35 },
   },
   blink: ["AK_09_EyeBlinkLeft", "AK_10_EyeBlinkRight"],
+  face: {
+    browUp: { AK_03_BrowInnerUp: 1, AK_04_BrowOuterUpLeft: 0.6, AK_05_BrowOuterUpRight: 0.6 },
+    browDown: { AK_01_BrowDownLeft: 1, AK_02_BrowDownRight: 1 },
+    smile: { AK_44_MouthSmileLeft: 1, AK_45_MouthSmileRight: 1, AK_07_CheekSquintLeft: 0.4, AK_08_CheekSquintRight: 0.4 },
+    frown: { AK_30_MouthFrownLeft: 1, AK_31_MouthFrownRight: 1 },
+  },
+  gaze: {
+    left: { in: "AK_13_EyeLookInLeft", out: "AK_15_EyeLookOutLeft", up: "AK_17_EyeLookUpLeft", down: "AK_11_EyeLookDownLeft" },
+    right: { in: "AK_14_EyeLookInRight", out: "AK_16_EyeLookOutRight", up: "AK_18_EyeLookUpRight", down: "AK_12_EyeLookDownRight" },
+  },
+  gazeRange: 0.45,
+  breath: 0.03,
   // Biped bones lie along local X: Z nods, X turns, Y tilts. The legs swing about Z, the arms drop about Y and the elbows bend about Z.
   axes: { headPitch: "Z", headYaw: "X", headRoll: "Y", legSwing: "Z", armDown: "Y", elbowBend: "Z" },
   materials: [

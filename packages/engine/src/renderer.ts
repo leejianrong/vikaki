@@ -6,6 +6,14 @@ export const VISEMES = ["aa", "ih", "ou", "ee", "oh"] as const;
 export type Viseme = (typeof VISEMES)[number];
 export type VisemeWeights = Partial<Record<Viseme, number>>;
 
+/** A face's expression in a few channels, each 0 to 1; a renderer maps them onto its own morph targets. */
+export interface FaceWeights {
+  browUp?: number;
+  browDown?: number;
+  smile?: number;
+  frown?: number;
+}
+
 export interface HeadPose {
   yaw: number;
   pitch: number;
@@ -36,6 +44,12 @@ export interface AvatarRenderer {
   setArmOffsets?(offsets: ArmOffsets): void;
   /** Lean the body back, from 0 (upright) to 1 (as far as it goes), for a lean or a stretch (VIK-106). A model with no spine leaves it out. */
   setLean?(amount: number): void;
+  /** Breathing, 0 (out) to 1 (in): a slow rise of the chest and shoulders. Cartoon avatars leave it out (VIK-170). */
+  setBreath?(amount: number): void;
+  /** Where the eyes look, in radians from straight ahead: `yaw` toward the avatar's left when positive, `pitch` down when positive. Needs eyes that move (VIK-170). */
+  setGaze?(yaw: number, pitch: number): void;
+  /** The face's resting expression, apart from the mouth shapes of speech: brows, smile, frown (VIK-170). */
+  setFace?(face: FaceWeights): void;
   /** Hide or show the head, for a camera at this avatar's eyes (VIK-99). */
   setHeadHidden?(hidden: boolean): void;
 }

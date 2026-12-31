@@ -36,6 +36,11 @@ personas:
   `http://127.0.0.1:8787/avatar?persona=guest&seat=1&frame=body`
 
   ![The Rocketbox guest through the engine page, seated, full body, mouth open](img/realistic-guest.png)
+- A realistic character is alive without a driver asking: it breathes, its eyes rest on the listener with small movements and now and then glance away (up while it thinks), it blinks, and its brows, cheeks and mouth show the emotion a line names. `?still=1` holds the chest and eyes at rest so pictures can be compared. The cartoon marks (a bang, sparkles) are not drawn on a realistic face. Neutral, happy, surprised, sad, worried and angry:
+
+  ![Six emotions on the realistic guest](img/realistic-emotions.png)
+
+  Known tuning: in "happy" one eyelid sits a little lower than the other.
 - A rig is data in `packages/engine/src/realistic-rigs.ts`. Only `rocketbox` exists today ([Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT). The character is not bundled: it is about 70 MB, so mount it (the image's `/data`) or point at it on disk.
 
 ## What a game can rely on (VIK-131)
