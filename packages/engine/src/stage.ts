@@ -49,6 +49,20 @@ export function frameAvatar(camera: PerspectiveCamera, avatar: SceneAvatar): { e
   return { eyeBones };
 }
 
+/**
+ * Frame the avatar from `belowHead` metres under the head bone (undefined: the floor) up to the top of its head, centred on that band and looking straight on, so a seated
+ * body fits (`?frame=body`, or `bust` to the waist). `frameAvatar` keeps framing the head alone.
+ */
+export function frameBand(camera: PerspectiveCamera, avatar: SceneAvatar, belowHead: number | undefined, margin = 1.3): { eyeBones: boolean } {
+  const { head, top, eyeBones } = avatar.framing();
+  const lowY = belowHead === undefined ? 0 : head.y - belowHead;
+  const mid = (top + lowY) / 2;
+  const half = Math.max(top - lowY, 0.1) / 2 * margin;
+  camera.position.set(head.x, mid, head.z + half / Math.tan((camera.fov * Math.PI) / 360));
+  camera.lookAt(head.x, mid, head.z);
+  return { eyeBones };
+}
+
 /** Everything that makes an avatar look alive each frame: mouth, blinking, idle sway. */
 export class Puppet {
   private readonly blinker: Blinker;

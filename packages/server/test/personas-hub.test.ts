@@ -1,4 +1,4 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -136,5 +136,45 @@ describe("persona files over HTTP", () => {
     await setup({ withPersonas: false });
     const base = server!.url.replace(/\/avatar$/, "");
     expect(await (await fetch(`${base}/avatar/personas.json`)).json()).toEqual([]);
+  });
+});
+
+describe("a realistic persona (VIK-169)", () => {
+  async function withGuest() {
+    await mkdir(join(dir, "tex"), { recursive: true });
+    await writeFile(join(dir, "guest.fbx"), "FBX-BYTES");
+    await writeFile(join(dir, "tex", "head_color.tga"), "TGA-BYTES");
+    await writeFile(join(dir, "secret.txt"), "NOT-A-TEXTURE");
+    await writeFile(join(dir, "guests.yaml"), "personas:\n  guest:\n    avatar: guest.fbx\n    rig: rocketbox\n    textures: tex\n    voice: af_heart\n  ada:\n    avatar: ada.vrm\n");
+    server = await startServer({ staticDir: dir, personas: await loadPersonas(join(dir, "guests.yaml")), speech: { tts: new FakeTts({ sampleRate: 16000, msPerChar: 5, chunkMs: 100 }) } });
+    const base = `http://127.0.0.1:${new URL(server.wsUrl).port}`;
+    return base;
+  }
+
+  it("lists its kind, rig and texture folder, and leaves a VRM persona's entry as it was (no `kind`)", async () => {
+    const base = await withGuest();
+    const list = (await (await fetch(`${base}/avatar/personas.json`)).json()) as { name: string; avatarUrl: string; kind: string; rig?: string; texturesUrl?: string }[];
+    expect(list.find((p) => p.name === "guest")).toMatchObject({ avatarUrl: "/avatar/personas/guest.fbx", kind: "realistic", rig: "rocketbox", texturesUrl: "/avatar/personas/guest/textures/" });
+    expect(list.find((p) => p.name === "ada")).toEqual({ name: "ada", avatarUrl: "/avatar/personas/ada.vrm" });
+  });
+
+  it("serves the model and a texture by name", async () => {
+    const base = await withGuest();
+    expect(await (await fetch(`${base}/avatar/personas/guest.fbx`)).text()).toBe("FBX-BYTES");
+    const tga = await fetch(`${base}/avatar/personas/guest/textures/head_color.tga`);
+    expect(tga.headers.get("content-type")).toBe("image/x-tga");
+    expect(await tga.text()).toBe("TGA-BYTES");
+  });
+
+  it("refuses a texture outside the folder, a missing one, one for a persona with no folder, and the model under the wrong extension", async () => {
+    const base = await withGuest();
+    for (const url of [
+      "/avatar/personas/guest/textures/..%2Fsecret.txt",
+      "/avatar/personas/guest/textures/..%2f..%2fsecret.txt",
+      "/avatar/personas/guest/textures/nope.tga",
+      "/avatar/personas/ada/textures/head_color.tga",
+      "/avatar/personas/guest.vrm",
+      "/avatar/personas/guest.glb",
+    ]) expect((await fetch(`${base}${url}`)).status, url).toBe(404);
   });
 });

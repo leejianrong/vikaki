@@ -17,6 +17,27 @@ pnpm serve --personas personas.example.yaml
 pnpm --silent vikaki say --persona ada "Good morning everyone."
 ```
 
+## A realistic character (ADR-0052, VIK-168/169)
+
+A persona can name a rigged realistic character instead of a VRM: an `.fbx`, `.glb` or `.gltf` with ARKit-style morph targets and a Biped-style skeleton.
+
+```yaml
+personas:
+  guest:
+    avatar: guest/Business_Female_01_facial.fbx   # .vrm, .fbx, .glb or .gltf
+    rig: rocketbox                                # which rig description (bone and morph names); the default is the first
+    textures: guest/tex                           # a folder; an FBX carries texture paths, not pixels (a glTF needs none)
+    voice: af_heart
+```
+
+- The hub serves the model at `/avatar/personas/<name>.<ext>` and each texture at `/avatar/personas/<name>/textures/<file>`: files directly in that folder, by name, nothing else. `personas.json` adds `kind: "realistic"`, `rig` and `texturesUrl` for such a persona; a VRM persona's entry is unchanged. All additive: the format `version` stays 1.
+- Put every texture the FBX names in the folder. The rig uses the colour, normal and opacity maps; the `*_specular` maps are asked for and ignored, so a missing one is a harmless 404 in the console.
+- The avatar page takes two optional parameters: `seat=1` seats the avatar with the persona's `pose` (ADR-0019), and `frame=bust|body` frames to the waist or the whole body (the default frames the head).
+  `http://127.0.0.1:8787/avatar?persona=guest&seat=1&frame=body`
+
+  ![The Rocketbox guest through the engine page, seated, full body, mouth open](img/realistic-guest.png)
+- A rig is data in `packages/engine/src/realistic-rigs.ts`. Only `rocketbox` exists today ([Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), MIT). The character is not bundled: it is about 70 MB, so mount it (the image's `/data`) or point at it on disk.
+
 ## What a game can rely on (VIK-131)
 
 A game that runs a released Vikaki image and brings its own characters depends on these, and they stay put across minor versions:

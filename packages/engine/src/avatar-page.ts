@@ -1,11 +1,14 @@
 import { Clock, Vector3 } from "three";
 import { VrmAvatar } from "./vrm-avatar.ts";
+import { RealisticAvatar } from "./realistic-avatar.ts";
+import { rigNamed } from "./realistic-rigs.ts";
+import type { SceneAvatar, SeatPose } from "./renderer.ts";
 import { AudioSession } from "./audio-session.ts";
 import { mountDemoPanel } from "./demo-panel.ts";
 import { SpeechPlayer, type LiveState } from "./speech-player.ts";
 import { DriverConsole } from "./driver-console.ts";
 import { mountSpeechDemo } from "./speech-demo.ts";
-import { createStage, frameAvatar, Puppet } from "./stage.ts";
+import { createStage, frameAvatar, frameBand, Puppet } from "./stage.ts";
 import { ProsodyTracker } from "@vikaki/audio";
 import { EmotionSymbols } from "./symbols.ts";
 import { poseFor, type EmotionPose } from "./emotion.ts";
@@ -38,6 +41,8 @@ declare global {
     __vikaki?: {
       ready: boolean;
       avatar?: unknown;
+      /** Which renderer is showing the avatar: `vrm` (cartoon) or `realistic` (a rigged character, VIK-168). */
+      avatarKind?: "vrm" | "realistic";
       /** "idle" until a mic is requested, then "listening" or "error". */
       mic: "idle" | "listening" | "error";
       /** The mouth weights applied on the last frame. */
@@ -96,6 +101,9 @@ if (bg && /^[0-9a-f]{6}$/i.test(bg)) document.body.style.background = `#${bg}`;
 const baseUrl = import.meta.env.BASE_URL;
 const persona = params.get("persona") ?? undefined;
 let avatarUrl = params.get("avatar") ?? `${baseUrl}avatars/cookieman.vrm`;
+/** One line of the hub's `personas.json`. No `kind` means a VRM. */
+interface PersonaEntry { name: string; avatarUrl: string; kind?: "realistic"; rig?: string; texturesUrl?: string; pose?: SeatPose }
+let entry: PersonaEntry | undefined;
 const demo = params.get("demo") === "1";
 const seed = Number(params.get("seed") ?? Date.now());
 // The mouth follows the audio (`audio`), the phonemes the voice spoke (`phoneme`), or the phonemes' shapes opened by the audio's loudness (`hybrid`): VIK-51, ADR-0048.
@@ -113,16 +121,21 @@ try {
   if (persona && !params.has("avatar")) {
     // A page that shows one persona looks like it: the hub's personas file says which avatar that is.
     const res = await fetch(`${baseUrl}personas.json`);
-    const known = res.ok ? ((await res.json()) as { name: string; avatarUrl: string }[]) : [];
+    const known = res.ok ? ((await res.json()) as PersonaEntry[]) : [];
     const found = known.find((p) => p.name === persona);
     if (!found) throw new Error(`no persona "${persona}" on this hub${known.length ? ` (known: ${known.map((p) => p.name).join(", ")})` : " (it has no personas file)"}`);
     avatarUrl = found.avatarUrl;
+    entry = found;
   }
   api.persona = persona;
   api.avatarUrl = avatarUrl;
-  const avatar = await VrmAvatar.load(avatarUrl);
+  const realistic = entry?.kind === "realistic" || /\.(fbx|glb|gltf)(\?|$)/i.test(avatarUrl);
+  const avatar: SceneAvatar = realistic ? await RealisticAvatar.load(avatarUrl, rigNamed(entry?.rig), entry?.texturesUrl) : await VrmAvatar.load(avatarUrl);
+  api.avatarKind = realistic ? "realistic" : "vrm";
   scene.add(avatar.scene);
-  api.eyeBones = frameAvatar(camera, avatar).eyeBones;
+  if (params.get("seat") === "1") avatar.seat?.(entry?.pose); // seated, as the persona's `pose` says (ADR-0019), so a camera can see the body
+  const shot = params.get("frame"); // head (default), bust (to the waist) or body
+  api.eyeBones = (shot === "bust" || shot === "body" ? frameBand(camera, avatar, shot === "bust" ? 0.55 : undefined) : frameAvatar(camera, avatar)).eyeBones;
 
   let manual: VisemeWeights = {};
   api.avatar = avatar;

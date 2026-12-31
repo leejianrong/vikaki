@@ -1,5 +1,7 @@
-import { Box3, Object3D, Quaternion, Vector3, type Mesh } from "three";
+import { Box3, DoubleSide, Object3D, Quaternion, SRGBColorSpace, Texture, TextureLoader, Vector3, type Material, type Mesh, type MeshStandardMaterial } from "three";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { TGALoader } from "three/addons/loaders/TGALoader.js";
 import { VISEMES, type AvatarFraming, type HeadPose, type SceneAvatar, type SeatPose, type VisemeWeights } from "./renderer.ts";
 import type { ArmOffsets } from "./arm-act.ts";
 import { LEAN_BACK } from "./extras.ts";
@@ -46,13 +48,20 @@ export class RealisticAvatar implements SceneAvatar {
     this.standingHipsY = this.node(rig.bones.hips)?.getWorldPosition(new Vector3()).y ?? 0;
   }
 
-  /** Load an FBX (the loader leaves the model in centimetres, so it is scaled to `rig.height`). Textures are the caller's: set them on the materials before showing it. */
-  static async load(url: string, rig: RealisticRig = ROCKETBOX_RIG): Promise<RealisticAvatar> {
-    const fbx = await new FBXLoader().loadAsync(url);
-    const h = new Box3().setFromObject(fbx).getSize(new Vector3()).y;
-    if (h > 0) fbx.scale.setScalar(rig.height / h);
-    fbx.updateMatrixWorld(true);
-    return new RealisticAvatar(fbx, rig);
+  /**
+   * Load a character: an `.fbx` (centimetres, scaled to `rig.height`; its textures come from `texturesUrl` as the rig says) or a `.glb`/`.gltf`
+   * (metres, textures inside). `texturesUrl` ends with a slash.
+   */
+  static async load(url: string, rig: RealisticRig = ROCKETBOX_RIG, texturesUrl?: string): Promise<RealisticAvatar> {
+    const isGltf = /\.(glb|gltf)$/i.test(url.split("?")[0]!);
+    const root: Object3D = isGltf ? (await new GLTFLoader().loadAsync(url)).scene : await new FBXLoader().loadAsync(url);
+    if (!isGltf) {
+      const h = new Box3().setFromObject(root).getSize(new Vector3()).y;
+      if (h > 0) root.scale.setScalar(rig.height / h);
+      if (texturesUrl && rig.materials) await applyTextures(root, rig, texturesUrl);
+    }
+    root.updateMatrixWorld(true);
+    return new RealisticAvatar(root, rig);
   }
 
   private node(name: string | undefined): Object3D | null {
@@ -207,4 +216,43 @@ export class RealisticAvatar implements SceneAvatar {
       width,
     };
   }
+}
+
+/**
+ * Put the rig's texture files on an FBX's materials. FBX texture coordinates run bottom to top, so the images keep three.js's default `flipY`:
+ * turning it off (right for glTF) leaves the face texture upside down, with the eyes and mouth in the wrong place (found in the VIK-161 spike).
+ */
+export async function applyTextures(root: Object3D, rig: RealisticRig, base: string): Promise<void> {
+  const cache = new Map<string, Promise<Texture>>();
+  const tex = (file: string, srgb: boolean) => {
+    const key = `${file}|${srgb}`;
+    if (!cache.has(key)) {
+      cache.set(key, (/\.tga$/i.test(file) ? new TGALoader() : new TextureLoader()).loadAsync(base + encodeURIComponent(file)).then((t) => {
+        if (srgb) t.colorSpace = SRGBColorSpace;
+        return t;
+      }));
+    }
+    return cache.get(key)!;
+  };
+  const jobs: Promise<void>[] = [];
+  root.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    for (const m of (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as (Material & Partial<MeshStandardMaterial>)[]) {
+      const spec = rig.materials?.find((x) => new RegExp(x.match, "i").test(m.name));
+      if (!spec) continue;
+      jobs.push((async () => {
+        m.map = await tex(spec.map, true);
+        if (spec.normal) m.normalMap = await tex(spec.normal, false);
+        if (spec.alpha) {
+          m.transparent = true;
+          m.alphaTest = 0.4;
+          m.side = DoubleSide;
+        }
+        m.color?.set(0xffffff);
+        m.needsUpdate = true;
+      })());
+    }
+  });
+  await Promise.all(jobs);
 }
