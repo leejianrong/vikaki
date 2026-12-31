@@ -1,5 +1,6 @@
 import { Clock, Vector3 } from "three";
 import { VrmAvatar } from "./vrm-avatar.ts";
+import { startCapture, toBase64 } from "./av-capture.ts";
 import { RealisticAvatar } from "./realistic-avatar.ts";
 import { rigNamed } from "./realistic-rigs.ts";
 import type { SceneAvatar, SeatPose } from "./renderer.ts";
@@ -132,6 +133,22 @@ try {
   const realistic = entry?.kind === "realistic" || /\.(fbx|glb|gltf)(\?|$)/i.test(avatarUrl);
   const avatar: SceneAvatar = realistic ? await RealisticAvatar.load(avatarUrl, rigNamed(entry?.rig), entry?.texturesUrl) : await VrmAvatar.load(avatarUrl);
   api.avatarKind = realistic ? "realistic" : "vrm";
+  if (params.get("capture") === "1") {
+    // Recorded with sound for `vikaki stream --webm` (VIK-171): the renderer's collector takes each chunk, in order.
+    const collect = (window as unknown as { __vikakiChunk?: (base64: string) => unknown }).__vikakiChunk;
+    if (collect) {
+      await session.prepare();
+      let queue: Promise<unknown> = Promise.resolve();
+      startCapture({
+        canvas,
+        audio: session.captureStream(),
+        fps: Number(params.get("capfps") ?? 30),
+        onChunk: (blob) => {
+          queue = queue.then(async () => collect(toBase64(new Uint8Array(await blob.arrayBuffer()))));
+        },
+      });
+    } else console.warn("capture=1 needs a collector (vikaki stream --webm); nothing is recorded");
+  }
   scene.add(avatar.scene);
   if (params.get("seat") === "1") avatar.seat?.(entry?.pose); // seated, as the persona's `pose` says (ADR-0019), so a camera can see the body
   const shot = params.get("frame"); // head (default), bust (to the waist) or body

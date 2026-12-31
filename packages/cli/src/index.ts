@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { DEFAULT_FRAME_ANCESTORS, DebugRecorder, EventLog, findFreePort, loadPersonas, parseAllowedHosts, parseFrameAncestors, PersonaError, startServer } from "@vikaki/server";
-import { HeadlessRenderer, MjpegFeed, RendererUnavailable, startScreencast } from "@vikaki/render";
+import { HeadlessRenderer, MjpegFeed, RendererUnavailable, startScreencast, WebmFeed } from "@vikaki/render";
 import { cancel, replay, say, type Io } from "./commands.ts";
 import { runMcp } from "./mcp.ts";
 import { playHand } from "./table-demo.ts";
@@ -21,8 +21,9 @@ const USAGE = `usage: vikaki doctor            check that everything the demos n
                     [--tts auto|kokoro|chatterbox|fake|none] [--voice <id>] [--token <secret>] [--frame-ancestors <origins|none>] [--debug-dir <dir|off>]
                     [--event-log <file.jsonl>] [--personas <personas.yaml>]
                     [--headless [--audio-only] [--gpu] [--chrome <path>]]
-       vikaki stream [serve options] [--size 1280x720] [--fps 15] [--quality 80] [--background fff1e8|green] [--stream-persona <name>]
-                                     serve, render headless and publish the avatar as an MJPEG feed at /stream.mjpg
+       vikaki stream [serve options] [--size 1280x720] [--fps 15] [--quality 80] [--background fff1e8|green] [--stream-persona <name>] [--webm]
+                                     serve, render headless and publish the avatar as an MJPEG feed at /stream.mjpg;
+                                     --webm adds /stream.webm, picture and voice together (VP8 and Opus)
        vikaki say <text...> [--persona <name>] [--emotion <name>] [--seat <id>] [--think <seconds>]
                                      speak one line and wait until it is over; --think shows the avatar thinking first.
                                      --seat claims that seat, so says for different seats of a table can run together
@@ -196,6 +197,7 @@ async function serve(argv: string[]): Promise<void> {
       quality: { type: "string", default: "80" },
       background: { type: "string", default: "fff1e8" },
       "stream-persona": { type: "string" },
+      webm: { type: "boolean", default: false },
     },
   });
   // A container is configured through its environment (VIK-126): each setting has a VIKAKI_* variable, and the flag wins.
@@ -206,6 +208,10 @@ async function serve(argv: string[]): Promise<void> {
     process.exit(1);
   }
   const streaming = values.stream;
+  if (values.webm && !streaming) {
+    console.error("--webm adds a feed with sound to `vikaki stream`; run `vikaki stream --webm`");
+    process.exit(1);
+  }
   const sizeMatch = /^(\d{2,5})x(\d{2,5})$/.exec(values.size!);
   const fps = Number(values.fps);
   const quality = Number(values.quality);
@@ -263,13 +269,15 @@ async function serve(argv: string[]): Promise<void> {
       })
     : undefined;
   const feed = streaming ? new MjpegFeed({ fps, token, allowedHosts }) : undefined;
+  const webm = values.webm ? new WebmFeed({ token, allowedHosts }) : undefined;
+  const streamWho = values["stream-persona"] ?? personas?.names[0];
   const eventLog = values["event-log"] ? new EventLog(fromHere(values["event-log"])) : undefined;
   const server = await startServer({
     staticDir: values.static!,
     port,
     host,
     personas,
-    routes: feed ? { "/stream.mjpg": (req, res) => feed.handle(req, res), "/stream.jpg": (req, res) => feed.snapshot(req, res) } : undefined,
+    routes: feed ? { "/stream.mjpg": (req, res) => feed.handle(req, res), "/stream.jpg": (req, res) => feed.snapshot(req, res), ...(webm ? { "/stream.webm": (req, res) => webm.handle(req, res) } : {}) } : undefined,
     frameAncestors,
     hub: { ...(token ? { token } : {}), ...(allowedHosts ? { allowedHosts } : {}), onEvent: eventLog?.record },
     speech: tts
@@ -293,15 +301,17 @@ async function serve(argv: string[]): Promise<void> {
         personas: personas ? personas.names : [undefined],
         audioOnly: values["audio-only"],
         gpu: values.gpu,
+        ...(webm ? { onCaptureChunk: (chunk: Buffer) => webm.push(chunk), capturePages: (who: string | undefined) => who === streamWho, captureFps: fps } : {}),
         ...(streaming ? { size: { width: Number(sizeMatch![1]), height: Number(sizeMatch![2]) }, query: { bg: background } } : {}),
         onPageError: (message, who) => console.error(`  headless${who ? ` (${who})` : ""}: page error: ${message}`),
       });
       console.log(`  headless: ${values["audio-only"] ? "audio-only" : "rendering"} ${personas ? personas.names.join(", ") : "one page for every line"}`);
       if (feed) {
-        const who = values["stream-persona"] ?? personas?.names[0];
+        const who = streamWho;
         const page = renderer.pages.get(who);
         if (!page) throw new Error(`--stream-persona "${who}" is not one of: ${[...renderer.pages.keys()].join(", ")}`);
         stopCast = await startScreencast(page, { width: Number(sizeMatch![1]), height: Number(sizeMatch![2]), quality }, (jpeg) => feed.push(jpeg));
+        if (webm) console.log(`  stream with sound: ${server.url.replace(/\/avatar$/, "")}/stream.webm  (${fps} fps${who ? `, ${who}` : ""}; a viewer joins at the next cluster, a few seconds at most)`);
         console.log(`  stream: ${server.url.replace(/\/avatar$/, "")}/stream.mjpg  (${sizeMatch![1]}x${sizeMatch![2]}, ${fps} fps${who ? `, ${who}` : ""}; one frame: /stream.jpg${token ? "; add ?token=<your token>" : ""})`);
       }
     } catch (err) {
@@ -332,6 +342,7 @@ async function serve(argv: string[]): Promise<void> {
     await recorder?.flush();
     await stopCast?.().catch(() => {});
     feed?.close(); // viewers see the feed end, not a dead socket
+    webm?.close();
     await renderer?.close().catch(() => {}); // the hidden browser first, so it does not see the hub vanish
     await eventLog?.close();
     // the engine's worker is stopped too, after it has finished what it is in the middle of (stopping it mid-run can crash the process)

@@ -17,9 +17,25 @@ pnpm --silent vikaki say --port 8787 "Good morning everyone."   # the avatar in 
 | `--background` | `fff1e8` | A solid colour as 6 hex digits, or `green` (`00b140`) for chroma keying. Video cannot be transparent. |
 | `--stream-persona NAME` | the first persona | Which persona's page to publish, when a personas file gives several. All personas are still rendered. |
 
+## With sound: `--webm` (VIK-171)
+
+The MJPEG feed has no sound. Add `--webm` and the page also records itself, picture and voice on one clock, and the feed serves it as WebM (VP8 and Opus) at `/stream.webm`:
+
+```bash
+pnpm --silent vikaki stream --port 8787 --webm
+ffplay http://127.0.0.1:8787/stream.webm      # or VLC, or ffmpeg -i ... to record or re-publish it
+```
+
+- The recording is made by the page (`?capture=1`: `canvas.captureStream` plus a tap on the voice level control), so the two tracks share a clock. Only the streamed persona's page records. `--fps` is the recording's frame rate (default 15; use 25 or 30 for a podcast).
+- A viewer who connects later gets the header and then starts at the next cluster, a few seconds at most, so what it sees always decodes.
+- Same Host and `--token` rules as the MJPEG feed. A muted voice is silent in the recording too. Sound effects (a game's chips and cards) are not in it, only the voice.
+- Cost: encoding VP8 in the browser. With software WebGL on a shared machine, lower `--size` or `--fps` first. On a GPU machine (`--gpu`) the cost is small.
+- Measured here (software WebGL, 2 cores, 480x270 at 15 fps): both tracks present (`vp8`, `opus`), video's first frame 0.11 s after the first sound, voice at normal level. The e2e test (`packages/e2e/test/webm.e2e.test.ts`) pins the tracks, the start offset under 0.3 s and an audible voice.
+
 ## Endpoints
 
 - `/stream.mjpg`: the endless feed (`multipart/x-mixed-replace`). Works in VLC, ffplay, an `<img>` in a browser, and OBS (Media Source, untick "local file", paste the URL).
+- `/stream.webm`: with `--webm`, picture and voice together (above).
 - `/stream.jpg`: the latest frame as one JPEG (`503` until the first frame exists), handy for a thumbnail or a health check.
 
 ## Access
