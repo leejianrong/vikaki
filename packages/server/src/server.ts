@@ -1,12 +1,12 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
-import { extname, join, normalize, resolve, sep } from "node:path";
+import { basename, extname, join, normalize, resolve, sep } from "node:path";
 import { createServer as createNetServer, type AddressInfo } from "node:net";
 import { frameAncestorAllowed, frameAncestorsPolicy } from "./frame-ancestors.ts";
 export { parseFrameAncestors, DEFAULT_FRAME_ANCESTORS } from "./frame-ancestors.ts";
 export { parseAllowedHosts, hostAllowed } from "./allowed-hosts.ts";
 import { Hub, type HubOptions } from "./hub.ts";
-import type { PersonaBook } from "./personas.ts";
+import { AVATAR_EXTENSIONS, avatarExtension, isRealistic, type PersonaBook } from "./personas.ts";
 import { SpeechEngine, type SpeechOptions } from "./speech.ts";
 
 export { Hub, type HubEvent, type HubOptions } from "./hub.ts";
@@ -23,6 +23,10 @@ const MIME: Record<string, string> = {
   ".json": "application/json",
   ".vrm": "model/gltf-binary",
   ".glb": "model/gltf-binary",
+  ".gltf": "model/gltf+json",
+  ".fbx": "application/octet-stream",
+  ".tga": "image/x-tga",
+  ".jpg": "image/jpeg",
   ".svg": "image/svg+xml",
   ".png": "image/png",
 };
@@ -80,7 +84,8 @@ export async function startServer(opts: VikakiServerOptions): Promise<RunningSer
       if (path === "/avatar/personas.json") {
         const list = (opts.personas?.list() ?? []).map((p) => ({
           name: p.name,
-          avatarUrl: `/avatar/personas/${encodeURIComponent(p.name)}.vrm`,
+          avatarUrl: `/avatar/personas/${encodeURIComponent(p.name)}${avatarExtension(p.avatar)}`,
+          ...(isRealistic(p) ? { kind: "realistic", ...(p.rig ? { rig: p.rig } : {}), ...(p.textures ? { texturesUrl: `/avatar/personas/${encodeURIComponent(p.name)}/textures/` } : {}) } : {}), // no `kind` means a VRM, as before
           ...(p.voice ? { voice: p.voice } : {}),
           ...(p.emotion ? { emotion: p.emotion } : {}),
           ...(p.style ? { style: p.style } : {}),
@@ -89,15 +94,33 @@ export async function startServer(opts: VikakiServerOptions): Promise<RunningSer
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(list));
         return;
       }
-      if (path.startsWith("/avatar/personas/") && path.endsWith(".vrm")) {
+      const modelExt = AVATAR_EXTENSIONS.find((x) => path.startsWith("/avatar/personas/") && path.endsWith(x) && !path.slice("/avatar/personas/".length).includes("/"));
+      if (modelExt) {
         // Looked up by name in the personas file, never as a path, so only the avatars the file names can be fetched.
-        const name = decodeURIComponent(path.slice("/avatar/personas/".length, -".vrm".length));
+        const name = decodeURIComponent(path.slice("/avatar/personas/".length, -modelExt.length));
         const persona = opts.personas?.get(name);
-        if (!persona) {
+        if (!persona || avatarExtension(persona.avatar) !== modelExt) {
           res.writeHead(404).end("not found");
           return;
         }
-        res.writeHead(200, { "content-type": "model/gltf-binary" }).end(await readFile(persona.avatar));
+        res.writeHead(200, { "content-type": MIME[modelExt]! }).end(await readFile(persona.avatar));
+        return;
+      }
+      const tex = /^\/avatar\/personas\/([^/]+)\/textures\/([^/]+)$/.exec(path);
+      if (tex) {
+        // A texture is a file directly in the persona's own folder, found by name: no path segments, so nothing outside the folder can be asked for.
+        const persona = opts.personas?.get(decodeURIComponent(tex[1]!));
+        const file = decodeURIComponent(tex[2]!);
+        if (!persona?.textures || file !== basename(file) || file.startsWith(".")) {
+          res.writeHead(404).end("not found");
+          return;
+        }
+        const bytes = await readFile(join(persona.textures, file)).catch(() => undefined);
+        if (!bytes) {
+          res.writeHead(404).end("not found");
+          return;
+        }
+        res.writeHead(200, { "content-type": MIME[extname(file).toLowerCase()] ?? "application/octet-stream" }).end(bytes);
         return;
       }
       if (path !== "/avatar" && !path.startsWith("/avatar/")) {

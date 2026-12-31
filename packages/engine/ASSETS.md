@@ -52,3 +52,11 @@ The seated pose (ADR-0019) is tuned per avatar: Cookieman and Snowy have numbers
 | --- | --- | --- | --- |
 | `kokoro-js` and the Kokoro-82M model | `make install-voice`, the `vikaki-kokoro` image | Apache-2.0 | ADR-0010; the image is built locally, not published (ADR-0051) |
 | `phonemizer` (wrapper) with eSpeak NG compiled to WebAssembly | a dependency of `kokoro-js`, used by it to make the model's input | wrapper Apache-2.0; **eSpeak NG GPL-3.0-or-later** | Not used by Vikaki's own code (ADR-0049). Part of the optional Kokoro install, never in the workspace. The `vikaki-kokoro` image therefore redistributes eSpeak NG under the GPL-3.0: see docs/tts.md. |
+
+## Not bundled: a realistic character (ADR-0052, VIK-161)
+
+| File | What | Source | Licence |
+| --- | --- | --- | --- |
+| `Business_Female_01_facial.fbx` + `f014_*.tga` (not in git, about 70 MB) | The realistic guest the podcast plan uses, with the ARKit-52 face rig; read from disk by a persona's `avatar` and `textures` | [microsoft/Microsoft-Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) `Assets/Avatars/Professions/Business_Female_01` | MIT, "Copyright (c) 2020 Microsoft" (`LICENSE.md` in that repository); keep the notice if you redistribute it |
+
+The e2e tests use a one-triangle GLB built in code (`packages/e2e/test/tiny-guest.ts`), so no third-party asset is committed.

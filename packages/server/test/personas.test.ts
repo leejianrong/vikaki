@@ -110,3 +110,15 @@ describe("the file's version (VIK-131)", () => {
     }
   });
 });
+
+describe("realistic avatars in a personas file (VIK-169)", () => {
+  it("accepts .fbx, .glb and .gltf with a rig and a textures folder, resolved against the file", () => {
+    const book = parsePersonas("personas:\n  guest:\n    avatar: g.fbx\n    rig: rocketbox\n    textures: tex\n  b:\n    avatar: b.GLB\n", "/base");
+    expect(book.get("guest")).toMatchObject({ avatar: "/base/g.fbx", rig: "rocketbox", textures: "/base/tex" });
+    expect(book.get("b")?.avatar).toBe("/base/b.GLB");
+  });
+
+  it("refuses an avatar that is not a model file, with what is allowed", () => {
+    expect(() => parsePersonas("personas:\n  a:\n    avatar: a.png\n", "/base")).toThrow(/\.vrm, \.glb, \.gltf or \.fbx/);
+  });
+});

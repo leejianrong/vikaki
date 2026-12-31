@@ -3,6 +3,7 @@ interface Window {
   __vikaki?: {
     ready: boolean;
     avatar?: unknown;
+    avatarKind?: "vrm" | "realistic";
     mic: "idle" | "listening" | "error";
     visemes: Record<string, number>;
     applied: Record<string, number>;

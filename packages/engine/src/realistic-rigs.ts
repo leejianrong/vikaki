@@ -22,6 +22,11 @@ export interface RealisticRig {
   blink: string[];
   /** Local axes (right-handed turns that match VRM's pitch, yaw and roll). */
   axes: { headPitch: "X" | "Y" | "Z"; headYaw: "X" | "Y" | "Z"; headRoll: "X" | "Y" | "Z"; legSwing: "X" | "Y" | "Z"; armDown: "X" | "Y" | "Z"; elbowBend: "X" | "Y" | "Z" };
+  /**
+   * Textures an FBX does not carry (FBX stores paths, not pixels): which file goes on which material, by a pattern on the material's name. A glTF
+   * brings its own and leaves this out. `alpha` is a cut-out layer (hair, lashes, eyes) drawn on both faces.
+   */
+  materials?: { match: string; map: string; normal?: string; alpha?: boolean }[];
   /** Height of the model once scaled, in metres (a loader may leave it in centimetres). */
   height: number;
   /** From the head bone to the top of the hair, in metres at `height`. */
@@ -50,6 +55,22 @@ export const ROCKETBOX_RIG: RealisticRig = {
   blink: ["AK_09_EyeBlinkLeft", "AK_10_EyeBlinkRight"],
   // Biped bones lie along local X: Z nods, X turns, Y tilts. The legs swing about Z, the arms drop about Y and the elbows bend about Z.
   axes: { headPitch: "Z", headYaw: "X", headRoll: "Y", legSwing: "Z", armDown: "Y", elbowBend: "Z" },
+  materials: [
+    { match: "opacity", map: "f014_opacity_color.tga", alpha: true },
+    { match: "head", map: "f014_head_color.tga", normal: "f014_head_normal.tga" },
+    { match: "body", map: "f014_body_color.tga", normal: "f014_body_normal.tga" },
+  ],
   height: 1.75,
   headTop: 0.14,
 };
+
+/** The rigs a persona can name (`rig:` in the personas file). */
+export const RIGS: Record<string, RealisticRig> = { rocketbox: ROCKETBOX_RIG };
+
+/** The rig a persona names, or the first when it names none. Throws a message that lists the known ones. */
+export function rigNamed(name: string | undefined): RealisticRig {
+  if (name === undefined) return ROCKETBOX_RIG;
+  const rig = RIGS[name];
+  if (!rig) throw new Error(`unknown rig "${name}" (known: ${Object.keys(RIGS).join(", ")})`);
+  return rig;
+}

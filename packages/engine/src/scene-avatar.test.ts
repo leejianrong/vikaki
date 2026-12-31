@@ -1,7 +1,7 @@
 import { Group, PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
 import type { AvatarFraming, HeadPose, SceneAvatar, VisemeWeights } from "./renderer.ts";
-import { frameAvatar, Puppet } from "./stage.ts";
+import { frameAvatar, frameBand, Puppet } from "./stage.ts";
 
 /** A stand-in for any non-VRM avatar (a 2D sprite, say): only what the seam asks for, nothing from three-vrm. */
 class FakeSceneAvatar implements SceneAvatar {
@@ -32,6 +32,19 @@ describe("a SceneAvatar that is not a VRM", () => {
     expect(camera.position.y).toBe(1.5);
     expect(camera.position.x).toBe(0.2);
     expect(camera.position.z).toBeGreaterThan(-0.1);
+  });
+
+  it("is framed as a body: centred on the band from the floor (or from under the head) to the top, far enough back to hold all of it (VIK-169)", () => {
+    const camera = new PerspectiveCamera(28, 1, 0.1, 50);
+    frameBand(camera, new FakeSceneAvatar(framing), undefined);
+    expect(camera.position.y).toBeCloseTo(0.85); // (0 + 1.7) / 2
+    const body = camera.position.z - -0.1;
+    const half = Math.tan((28 * Math.PI) / 360) * body;
+    expect(half).toBeGreaterThanOrEqual(0.85); // the whole band fits
+    const bust = new PerspectiveCamera(28, 1, 0.1, 50);
+    frameBand(bust, new FakeSceneAvatar(framing), 0.5);
+    expect(bust.position.y).toBeCloseTo((1.7 + 0.8) / 2); // from 0.5 m under the head at 1.3
+    expect(bust.position.z).toBeLessThan(camera.position.z); // nearer than the body shot
   });
 
   it("is driven by the puppet (mouth and blink reach it)", () => {
