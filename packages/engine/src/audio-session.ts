@@ -26,6 +26,7 @@ export class AudioSession {
   /** How loud the voices are (VIK-109), for someone talking over them: a level from 0 to 1 and a mute. It only changes what is heard: the lip sync listens before it, so the mouths keep moving. */
   readonly voice = { volume: 1, muted: false };
   private bus?: GainNode;
+  private tap?: MediaStreamAudioDestinationNode;
 
   constructor(
     private readonly profileUrl: string,
@@ -62,6 +63,18 @@ export class AudioSession {
       this.bus.connect(ctx.destination);
     }
     return this.bus ?? ctx.destination;
+  }
+
+  /**
+   * The voices as a `MediaStream`, for recording the page with sound (VIK-171). It taps the same level control the speakers use, so a muted voice is
+   * silent in the recording too. Needs `prepare()` first; undefined when the context cannot make one (a test double).
+   */
+  captureStream(): MediaStream | undefined {
+    const ctx = this.ctx;
+    if (!ctx || typeof ctx.createMediaStreamDestination !== "function") return undefined;
+    this.tap ??= ctx.createMediaStreamDestination();
+    this.out(ctx).connect(this.tap);
+    return this.tap.stream;
   }
 
   /** The audio context while the browser lets the page make sound, else undefined. For effects that play beside the speech (VIK-122). */

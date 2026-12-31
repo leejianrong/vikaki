@@ -24,6 +24,14 @@ export interface RenderOptions {
   gpu?: boolean;
   /** Extra query parameters for every page, such as `{ bg: "00ff00" }` or `{ seed: "3" }`. */
   query?: Record<string, string>;
+  /**
+   * Record the page, picture and voice, and hand each WebM chunk over in order (VIK-171). Opens the pages with `capture=1`; give `captureFps` for the
+   * frame rate of the recording (default 30).
+   */
+  onCaptureChunk?: (chunk: Buffer, persona: string | undefined) => void;
+  captureFps?: number;
+  /** Which pages record (default: all). A hub with several personas records only the one being streamed. */
+  capturePages?: (persona: string | undefined) => boolean;
   /** Overrides how the browser is found (tests). */
   chromium?: ChromiumEnv;
   /** Reported when a page prints an error. */
@@ -55,7 +63,9 @@ export class HeadlessRenderer {
       for (const persona of o.personas ?? [undefined]) {
         const page = await browser.newPage({ viewport: size });
         page.on("pageerror", (e) => o.onPageError?.(e.message, persona));
-        const query = new URLSearchParams({ live: "1", hud: "0", ...(persona ? { persona } : {}), ...(o.audioOnly ? { render: "off" } : {}), ...o.query });
+        const capture = o.onCaptureChunk !== undefined && (o.capturePages?.(persona) ?? true);
+        if (capture) await page.exposeFunction("__vikakiChunk", (base64: string) => o.onCaptureChunk!(Buffer.from(base64, "base64"), persona));
+        const query = new URLSearchParams({ live: "1", hud: "0", ...(persona ? { persona } : {}), ...(o.audioOnly ? { render: "off" } : {}), ...(capture ? { capture: "1", capfps: String(o.captureFps ?? 30) } : {}), ...o.query });
         await page.goto(`${o.pageUrl}?${query}`);
         pages.set(persona, page);
       }
